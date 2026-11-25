@@ -24,5 +24,10 @@
   "bugs": {
     "url": "https://github.com/Erik-Jashari/Attendly/issues"
   },
-  "homepage": "https://github.com/Erik-Jashari/Attendly#readme"
+  "homepage": "https://github.com/Erik-Jashari/Attendly#readme",
+  "allowScripts": {
+    "@prisma/engines@6.12.0": true,
+    "esbuild@0.28.2": true,
+    "prisma@6.12.0": true
+  }
 }
