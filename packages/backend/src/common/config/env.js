@@ -1,12 +1,16 @@
 import 'dotenv/config';
 
-function required(name: string): string {
+/**
+ * @param {string} name
+ * @returns {string}
+ */
+function required(name) {
   const value = process.env[name];
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
   return value;
 }
 
-export const env = {
+export const env = Object.freeze({
   databaseUrl: required('DATABASE_URL'),
-  port: Number(process.env['PORT'] ?? 3000),
-} as const;
+  port: Number(process.env.PORT ?? 3000),
+});

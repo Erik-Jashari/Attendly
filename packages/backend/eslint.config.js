@@ -1,5 +1,5 @@
 // ESLint config for the backend.
-// Besides normal TypeScript linting, it ENFORCES THE LAYERED ARCHITECTURE with eslint-plugin-boundaries:
+// Besides normal JavaScript linting, it ENFORCES THE LAYERED ARCHITECTURE with eslint-plugin-boundaries:
 //
 //   presentation  →  business  →  data  →  Prisma / PostgreSQL
 //
@@ -8,23 +8,27 @@
 
 import js from '@eslint/js';
 import boundaries from 'eslint-plugin-boundaries';
-import tseslint from 'typescript-eslint';
+import globals from 'globals';
 
 const PRISMA_PACKAGES = ['@prisma/client', '@prisma/adapter-pg', 'pg'];
 const HTTP_PACKAGES = ['express'];
 
-export default tseslint.config(
-  { ignores: ['dist/**', 'src/generated/**', 'eslint.config.js', 'prisma.config.ts'] },
+export default [
+  { ignores: ['node_modules/**', 'eslint.config.js', 'prisma.config.js'] },
 
   js.configs.recommended,
-  ...tseslint.configs.recommended,
 
   {
-    files: ['src/**/*.ts'],
+    files: ['src/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: globals.node,
+    },
     plugins: { boundaries },
     settings: {
       'import/resolver': {
-        typescript: { alwaysTryTypes: true, project: './tsconfig.json' },
+        node: { extensions: ['.js'] },
       },
       'boundaries/legacy-templates': false,
 
@@ -36,14 +40,13 @@ export default tseslint.config(
         { type: 'data', pattern: 'src/data/*', capture: ['module'] },
         { type: 'database', pattern: 'src/common/database' },
         { type: 'common', pattern: 'src/common/*', capture: ['area'] },
-        { type: 'generated', pattern: 'src/generated' },
       ],
-      // app.ts / server.ts: the composition root that wires the modules together.
-      'boundaries/files': [{ pattern: 'src/*.ts', category: 'bootstrap' }],
+      // app.js / server.js: the composition root that wires the modules together.
+      'boundaries/files': [{ pattern: 'src/*.js', category: 'bootstrap' }],
     },
     rules: {
       // Express error handlers need 4 params even when `next` is unused, so allow `_`-prefixed names.
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
 
       // Every file in src/ must belong to one of the elements above.
       'boundaries/no-unknown-files': 'error',
@@ -58,13 +61,13 @@ export default tseslint.config(
             // ---------- layer direction ----------
             {
               from: { element: { type: 'presentation' } },
-              disallow: { to: { element: { types: ['data', 'database', 'generated'] } } },
+              disallow: { to: { element: { types: ['data', 'database'] } } },
               message:
                 'Layer violation: presentation may only call the business layer, not "{{ to.element.types.[0] }}".',
             },
             {
               from: { element: { type: 'business' } },
-              disallow: { to: { element: { types: ['presentation', 'database', 'generated'] } } },
+              disallow: { to: { element: { types: ['presentation', 'database'] } } },
               message:
                 'Layer violation: business may not import "{{ to.element.types.[0] }}". Go through a repository in data/.',
             },
@@ -80,10 +83,10 @@ export default tseslint.config(
             },
 
             {
-              // No layer may import app.ts / server.ts (server.ts importing app.ts is fine).
+              // No layer may import app.js / server.js (server.js importing app.js is fine).
               from: { element: { types: ['presentation', 'business', 'data', 'common', 'database'] } },
               disallow: { to: { file: { categories: 'bootstrap' } } },
-              message: 'app.ts / server.ts are the entry point; nothing may import them.',
+              message: 'app.js / server.js are the entry point; nothing may import them.',
             },
 
             // ---------- external packages per layer ----------
@@ -130,4 +133,4 @@ export default tseslint.config(
       ],
     },
   },
-);
+];

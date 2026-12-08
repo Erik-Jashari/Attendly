@@ -1,7 +1,7 @@
-import type { UserRole } from '@attendly/shared';
+import { UserRole } from '@attendly/shared';
 
 // Placeholder until the module pages (src/modules/<module>/) are built.
-const roles: UserRole[] = ['STUDENT', 'PROFESSOR', 'ADMIN'];
+const roles = Object.values(UserRole);
 
 function App() {
   return (

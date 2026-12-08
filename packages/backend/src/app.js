@@ -1,7 +1,7 @@
-import express, { type Express } from 'express';
+import express from 'express';
 import { errorHandler } from './common/http/error-handler.js';
 
-export function createApp(): Express {
+export function createApp() {
   const app = express();
   app.use(express.json());
 

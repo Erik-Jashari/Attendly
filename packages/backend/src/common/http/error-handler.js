@@ -1,15 +1,16 @@
-import type { NextFunction, Request, Response } from 'express';
-
 export class HttpError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-  ) {
+  /**
+   * @param {number} status HTTP status code
+   * @param {string} message
+   */
+  constructor(status, message) {
     super(message);
+    this.status = status;
   }
 }
 
-export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
+/** @type {import('express').ErrorRequestHandler} */
+export function errorHandler(err, _req, res, _next) {
   if (err instanceof HttpError) {
     res.status(err.status).json({ error: err.message });
     return;
