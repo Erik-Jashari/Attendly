@@ -8,3 +8,5 @@ export const UserRole = Object.freeze({
   PROFESSOR: 'PROFESSOR',
   ADMIN: 'ADMIN',
 });
+
+export * from './attendance.js';

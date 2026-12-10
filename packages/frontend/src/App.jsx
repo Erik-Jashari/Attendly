@@ -1,13 +1,11 @@
-import { UserRole } from '@attendly/shared';
+import ScanPage from './modules/attendance/ScanPage.jsx';
 
-// Placeholder until the module pages (src/modules/<module>/) are built.
-const roles = Object.values(UserRole);
-
+// Only one module page exists so far; add routing when the others are built.
 function App() {
   return (
     <main>
       <h1>Attendly</h1>
-      <p>QR-based attendance system. Roles: {roles.join(', ')}</p>
+      <ScanPage />
     </main>
   );
 }

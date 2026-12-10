@@ -10,9 +10,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@attendly/shared": "*",
+    "jsqr": "^1.4.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "@attendly/shared": "*"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

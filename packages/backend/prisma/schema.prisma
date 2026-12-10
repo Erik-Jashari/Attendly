@@ -10,3 +10,171 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// ---------------------------------------------------------------------------
+// Shared concepts (User, Course, Enrollment): common work, proposal for the team.
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  STUDENT
+  PROFESSOR
+  ADMIN
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  DROPPED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  firstName    String
+  lastName     String
+  email        String   @unique
+  passwordHash String
+  role         UserRole
+  isActive     Boolean  @default(true)
+
+  // Student only
+  studentNumber String? @unique
+  program       String?
+  yearOfStudy   Int?
+
+  // Professor only
+  title      String?
+  department String?
+
+  enrollments       Enrollment[]
+  taughtCourses     Course[]           @relation("CourseProfessors")
+  conductedSessions ClassSession[]
+  attendanceRecords AttendanceRecord[]
+
+  reviewedJustifications Justification[]
+}
+
+model Course {
+  id                            String @id @default(uuid())
+  code                          String @unique
+  name                          String
+  semester                      String
+  credits                       Int
+  maxAbsences                   Int
+  justificationDeadlineDays     Int    @default(7)
+
+  professors  User[]         @relation("CourseProfessors")
+  enrollments Enrollment[]
+  sessions    ClassSession[]
+}
+
+model Enrollment {
+  id         String           @id @default(uuid())
+  studentId  String
+  courseId   String
+  enrolledAt DateTime         @default(now())
+  status     EnrollmentStatus @default(ACTIVE)
+
+  student User   @relation(fields: [studentId], references: [id])
+  course  Course @relation(fields: [courseId], references: [id])
+
+  @@unique([studentId, courseId])
+  @@index([courseId]) // reports: all students of a course
+}
+
+// ---------------------------------------------------------------------------
+// sessions module (Erik): proposal, attendance needs these to relate to.
+// ---------------------------------------------------------------------------
+
+enum SessionStatus {
+  SCHEDULED
+  OPEN
+  CLOSED
+}
+
+model ClassSession {
+  id          String        @id @default(uuid())
+  courseId    String
+  professorId String
+  date        DateTime      @db.Date
+  startTime   DateTime
+  endTime     DateTime
+  room        String
+  status      SessionStatus @default(SCHEDULED)
+
+  course            Course             @relation(fields: [courseId], references: [id])
+  professor         User               @relation(fields: [professorId], references: [id])
+  tokens            QrToken[]
+  attendanceRecords AttendanceRecord[]
+
+  @@index([courseId, date])
+  @@index([status, endTime]) // sessions: find open sessions past endTime
+}
+
+model QrToken {
+  id        String   @id @default(uuid())
+  sessionId String
+  value     String   @unique
+  createdAt DateTime @default(now())
+  lifetime  Int      @default(30)
+
+  session ClassSession @relation(fields: [sessionId], references: [id])
+
+  @@index([sessionId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// attendance module (Albion)
+// ---------------------------------------------------------------------------
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+  EXCUSED
+}
+
+model AttendanceRecord {
+  id        String           @id @default(uuid())
+  sessionId String
+  studentId String
+  scannedAt DateTime? // empty for absences
+  status    AttendanceStatus @default(PRESENT)
+
+  session ClassSession @relation(fields: [sessionId], references: [id])
+  student User         @relation(fields: [studentId], references: [id])
+
+  justification Justification?
+
+  @@unique([sessionId, studentId]) // at most one record per student per session (NFR-5)
+  @@index([studentId])
+}
+
+// ---------------------------------------------------------------------------
+// justifications module (Ermir)
+// reports (Amir) has no table: AttendanceReport is computed on request.
+// ---------------------------------------------------------------------------
+
+enum JustificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Justification {
+  id          String              @id @default(uuid())
+  recordId    String              @unique // a record has at most one justification
+  reason      String
+  status      JustificationStatus @default(PENDING)
+  submittedAt DateTime            @default(now())
+  reviewedAt  DateTime?
+  reviewerId  String? // the professor who approved or rejected it
+
+  // Optional document, kept in the database so access goes through the API (NFR-9).
+  documentName String?
+  documentType String?
+  documentData Bytes?
+
+  record   AttendanceRecord @relation(fields: [recordId], references: [id])
+  reviewer User?            @relation(fields: [reviewerId], references: [id])
+
+  @@index([status])
+}
