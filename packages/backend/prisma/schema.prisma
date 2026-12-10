@@ -106,6 +106,7 @@ model ClassSession {
   attendanceRecords AttendanceRecord[]
 
   @@index([courseId, date])
+  @@index([professorId, date]) // sessions: a professor's sessions of the day (GET /api/sessions/mine)
   @@index([status, endTime]) // sessions: find open sessions past endTime
 }
 
