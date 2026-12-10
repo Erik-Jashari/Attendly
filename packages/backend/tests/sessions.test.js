@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import { AttendanceService } from '../src/business/attendance/AttendanceService.js';
 import { ScanValidator } from '../src/business/attendance/ScanValidator.js';
 import { ClassSession } from '../src/business/sessions/ClassSession.js';
@@ -8,6 +9,7 @@ import { ISessionsService } from '../src/business/sessions/ISessionsService.js';
 import { QrToken } from '../src/business/sessions/QrToken.js';
 import { QrTokenFactory } from '../src/business/sessions/QrTokenFactory.js';
 import { SessionClosedListener } from '../src/business/sessions/SessionClosedListener.js';
+import { SessionScheduler } from '../src/business/sessions/SessionScheduler.js';
 import { SessionsService } from '../src/business/sessions/SessionsService.js';
 import { SessionStatus } from '../src/business/sessions/SessionStatus.js';
 import { DomainError } from '../src/common/errors/domain-errors.js';
@@ -466,4 +468,81 @@ test('works with the real AttendanceService: scan (C3), then absences on close (
 
   await service.closeSession('s1', 'p1');
   assert.deepEqual(absencesFor, [{ sessionId: 's1', courseId: 'k1' }]);
+});
+
+// ---------- SessionScheduler ----------
+
+/** Lets the async tick() finish after the fake clock fired it. */
+const flush = () => setImmediate();
+
+function fakeAutoCloser({ fail = false } = {}) {
+  return {
+    calls: [],
+    async autoCloseExpired(now) {
+      this.calls.push(now);
+      if (fail) throw new Error('database is down');
+      return 0;
+    },
+  };
+}
+
+test('SessionScheduler: runs immediately on start, then every 60 s', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const service = fakeAutoCloser();
+  const scheduler = new SessionScheduler(service);
+  scheduler.start();
+  assert.equal(service.calls.length, 1); // closes what ended while the server was down
+  assert.ok(service.calls[0] instanceof Date);
+
+  t.mock.timers.tick(59_999);
+  assert.equal(service.calls.length, 1);
+  t.mock.timers.tick(1);
+  assert.equal(service.calls.length, 2);
+  t.mock.timers.tick(60_000);
+  assert.equal(service.calls.length, 3);
+  scheduler.stop();
+});
+
+test('SessionScheduler: a second start() creates no second timer; stop() stops it', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const service = fakeAutoCloser();
+  const scheduler = new SessionScheduler(service, 1000);
+  scheduler.start();
+  scheduler.start();
+  t.mock.timers.tick(1000);
+  assert.equal(service.calls.length, 2);
+
+  scheduler.stop();
+  t.mock.timers.tick(5000);
+  assert.equal(service.calls.length, 2);
+});
+
+test('SessionScheduler: an error is logged and the timer keeps running', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const log = t.mock.method(globalThis.console, 'error', () => {});
+  const service = fakeAutoCloser({ fail: true });
+  const scheduler = new SessionScheduler(service, 1000);
+  scheduler.start();
+  await flush();
+  t.mock.timers.tick(1000);
+  await flush();
+
+  assert.equal(service.calls.length, 2);
+  assert.equal(log.mock.callCount(), 2);
+  scheduler.stop();
+});
+
+test('SessionScheduler + SessionsService: an expired session gets closed by the timer', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const { service, repository } = setupService();
+  repository.addSession({ status: SessionStatus.OPEN, endTime: new Date(Date.now() - 1000) });
+  const listener = recordingListener();
+  service.addSessionClosedListener(listener);
+
+  const scheduler = new SessionScheduler(service);
+  scheduler.start();
+  await flush();
+  assert.equal(repository.sessions.get('s1').status, SessionStatus.CLOSED);
+  assert.deepEqual(listener.closed, ['s1']);
+  scheduler.stop();
 });
