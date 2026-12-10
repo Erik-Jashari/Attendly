@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { AttendanceService } from '../src/business/attendance/AttendanceService.js';
+import { ScanValidator } from '../src/business/attendance/ScanValidator.js';
 import { ClassSession } from '../src/business/sessions/ClassSession.js';
 import { InvalidTokenError } from '../src/business/sessions/InvalidTokenError.js';
 import { ISessionsService } from '../src/business/sessions/ISessionsService.js';
@@ -327,4 +329,141 @@ test('validateToken: empty, unknown, or session not OPEN is InvalidTokenError; n
   repository.sessions.set('s1', { ...repository.sessions.get('s1'), status: SessionStatus.CLOSED });
   await assert.rejects(service.validateToken(value), { name: 'InvalidTokenError' });
   assert.equal(repository.tokens.length, 1);
+});
+
+// ---------- closing + Observer ----------
+
+/** A listener that records which sessions it was told about. */
+const recordingListener = () => ({
+  closed: [],
+  onSessionClosed(sessionId) {
+    this.closed.push(sessionId);
+  },
+});
+
+async function openedService() {
+  const setup = setupService();
+  setup.repository.addSession();
+  await setup.service.openSession('s1', 'p1');
+  return setup;
+}
+
+test('addSessionClosedListener: needs onSessionClosed; the same listener is kept once', async () => {
+  const { service } = await openedService();
+  assert.throws(() => service.addSessionClosedListener(null), { name: 'InvalidInputError' });
+  assert.throws(() => service.addSessionClosedListener({}), { name: 'InvalidInputError' });
+
+  const listener = recordingListener();
+  service.addSessionClosedListener(listener);
+  service.addSessionClosedListener(listener);
+  await service.closeSession('s1', 'p1');
+  assert.deepEqual(listener.closed, ['s1']);
+});
+
+test('closeSession: OPEN → CLOSED, every listener notified once, the token stops working', async () => {
+  const { service, repository } = await openedService();
+  const { value } = await service.getCurrentToken('s1');
+  const a = recordingListener();
+  const b = recordingListener();
+  service.addSessionClosedListener(a);
+  service.addSessionClosedListener(b);
+
+  await service.closeSession('s1', 'p1');
+  assert.equal(repository.sessions.get('s1').status, SessionStatus.CLOSED);
+  assert.deepEqual(a.closed, ['s1']);
+  assert.deepEqual(b.closed, ['s1']);
+  await assert.rejects(service.validateToken(value), { name: 'InvalidTokenError' });
+});
+
+test('closeSession: wrong professor, not OPEN, or unknown session', async () => {
+  const { service, repository } = await openedService();
+  const listener = recordingListener();
+  service.addSessionClosedListener(listener);
+  repository.addSession({ id: 'scheduled' });
+
+  await assert.rejects(service.closeSession('s1', 'p2'), { name: 'ForbiddenError' });
+  await assert.rejects(service.closeSession('scheduled', 'p1'), { name: 'InvalidStateError' });
+  await assert.rejects(service.closeSession('missing', 'p1'), { name: 'NotFoundError' });
+  await service.closeSession('s1', 'p1');
+  await assert.rejects(service.closeSession('s1', 'p1'), { name: 'InvalidStateError' });
+  assert.deepEqual(listener.closed, ['s1']);
+});
+
+test('manual close and scheduler at the same moment: listeners notified exactly once', async () => {
+  const { service, repository } = await openedService();
+  const listener = recordingListener();
+  service.addSessionClosedListener(listener);
+
+  const [manual, auto] = await Promise.all([
+    service.closeSession('s1', 'p1'),
+    service.autoCloseExpired(secondsAfter(END, 1)),
+  ]);
+  assert.equal(manual, undefined); // the losing close is not an error
+  assert.ok(auto === 0 || auto === 1);
+  assert.equal(repository.sessions.get('s1').status, SessionStatus.CLOSED);
+  assert.deepEqual(listener.closed, ['s1']);
+});
+
+test('autoCloseExpired: closes only OPEN sessions past endTime and counts them', async () => {
+  const { service, repository } = setupService();
+  const listener = recordingListener();
+  service.addSessionClosedListener(listener);
+  const later = new Date('2026-12-10T12:00:00Z');
+  repository.addSession({ id: 'ended', status: SessionStatus.OPEN });
+  repository.addSession({ id: 'running', status: SessionStatus.OPEN, endTime: later });
+  repository.addSession({ id: 'scheduled' });
+
+  assert.equal(await service.autoCloseExpired(END), 0); // exactly at endTime: not yet
+  assert.equal(await service.autoCloseExpired(secondsAfter(END, 1)), 1);
+  assert.equal(repository.sessions.get('ended').status, SessionStatus.CLOSED);
+  assert.equal(repository.sessions.get('running').status, SessionStatus.OPEN);
+  assert.equal(repository.sessions.get('scheduled').status, SessionStatus.SCHEDULED);
+  assert.equal(await service.autoCloseExpired(secondsAfter(END, 2)), 0); // idempotent
+  assert.deepEqual(listener.closed, ['ended']);
+});
+
+test('a failing listener is logged, the others are still notified, the session stays CLOSED', async (t) => {
+  const log = t.mock.method(globalThis.console, 'error', () => {});
+  const { service, repository } = await openedService();
+  const after = recordingListener();
+  service.addSessionClosedListener({
+    onSessionClosed: async () => {
+      throw new Error('attendance is down');
+    },
+  });
+  service.addSessionClosedListener(after);
+
+  await service.closeSession('s1', 'p1');
+  assert.equal(repository.sessions.get('s1').status, SessionStatus.CLOSED);
+  assert.deepEqual(after.closed, ['s1']);
+  assert.equal(log.mock.callCount(), 1);
+});
+
+test('works with the real AttendanceService: scan (C3), then absences on close (C4)', async () => {
+  const { service } = await openedService();
+  const records = [];
+  const absencesFor = [];
+  const attendance = new AttendanceService({
+    repository: {
+      async create(data) {
+        const record = { id: `r${records.length + 1}`, ...data };
+        records.push(record);
+        return record;
+      },
+      async createAbsentForMissing(sessionId, courseId) {
+        absencesFor.push({ sessionId, courseId });
+      },
+    },
+    sessions: service,
+    validator: new ScanValidator([]),
+    now: () => T0,
+  });
+  service.addSessionClosedListener(attendance);
+
+  const { value } = await service.getCurrentToken('s1');
+  assert.equal((await attendance.scan(value, 'student1')).status, 'PRESENT');
+  await assert.rejects(attendance.scan('forged', 'student1'), { reason: 'INVALID_TOKEN' });
+
+  await service.closeSession('s1', 'p1');
+  assert.deepEqual(absencesFor, [{ sessionId: 's1', courseId: 'k1' }]);
 });

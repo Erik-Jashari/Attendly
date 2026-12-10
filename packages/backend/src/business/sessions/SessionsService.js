@@ -22,6 +22,11 @@ export class SessionsService extends ISessionsService {
   #repository;
   #tokenFactory;
   #now;
+  /**
+   * Observer: notified when a session closes. The only in-memory state (re-registered by app.js).
+   * @type {import('./SessionClosedListener.js').SessionClosedListener[]}
+   */
+  #listeners = [];
 
   /**
    * @param {import('../../data/sessions/SessionsRepository.js').SessionsRepository} repository
@@ -102,10 +107,69 @@ export class SessionsService extends ISessionsService {
     return session;
   }
 
+  addSessionClosedListener(listener) {
+    if (typeof listener?.onSessionClosed !== 'function') {
+      throw new InvalidInputError('Dëgjuesi duhet të ketë metodën onSessionClosed.');
+    }
+    // Registering the same listener twice must not notify it twice.
+    if (!this.#listeners.includes(listener)) this.#listeners.push(listener);
+  }
+
+  async closeSession(sessionId, professorId) {
+    const session = await this.#loadSession(sessionId);
+    if (!session.isConductedBy(professorId)) {
+      throw new ForbiddenError('Nuk jeni profesori i kësaj seance.');
+    }
+    if (!session.isOpen()) throw new InvalidStateError('Seanca nuk është e hapur.');
+    // false means SessionScheduler closed it in the meantime and already notified the
+    // listeners. The postcondition (CLOSED, notified once) holds, so this is not an error.
+    await this.#closeAndNotify(session);
+  }
+
+  /**
+   * Closes every OPEN session whose endTime has passed. Called by SessionScheduler.
+   * @param {Date} [now]
+   * @returns {Promise<number>} how many sessions THIS call closed
+   */
+  async autoCloseExpired(now = this.#now()) {
+    let count = 0;
+    for (const row of await this.#repository.findOpen()) {
+      const session = ClassSession.fromRecord(row);
+      if (session.hasEnded(now) && (await this.#closeAndNotify(session))) count++;
+    }
+    return count;
+  }
+
   /** @returns {Promise<ClassSession>} @throws NotFoundError */
   async #loadSession(sessionId) {
     const row = await this.#repository.findById(sessionId);
     if (!row) throw new NotFoundError('Seanca nuk u gjet.');
     return ClassSession.fromRecord(row);
+  }
+
+  /**
+   * OPEN → CLOSED in one compare-and-set. Only the call that actually changed the row
+   * notifies the listeners, so a manual close and the scheduler can never notify twice.
+   * @returns {Promise<boolean>} true if this call closed the session
+   */
+  async #closeAndNotify(session) {
+    const closed = await this.#repository.updateStatusIf(
+      session.id,
+      SessionStatus.OPEN,
+      SessionStatus.CLOSED,
+    );
+    if (closed) await this.#notifyListeners(session.id);
+    return closed;
+  }
+
+  /** Notifies listeners one by one. One failing listener is logged and does not stop the others. */
+  async #notifyListeners(sessionId) {
+    for (const listener of this.#listeners) {
+      try {
+        await listener.onSessionClosed(sessionId);
+      } catch (err) {
+        console.error(`SessionClosedListener failed for session ${sessionId}:`, err);
+      }
+    }
   }
 }
