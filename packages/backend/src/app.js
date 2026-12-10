@@ -4,12 +4,17 @@ import { AttendanceService } from './business/attendance/AttendanceService.js';
 import { DuplicateScanRule } from './business/attendance/DuplicateScanRule.js';
 import { EnrollmentRule } from './business/attendance/EnrollmentRule.js';
 import { ScanValidator } from './business/attendance/ScanValidator.js';
+import { QrTokenFactory } from './business/sessions/QrTokenFactory.js';
+import { SessionScheduler } from './business/sessions/SessionScheduler.js';
+import { SessionsService } from './business/sessions/SessionsService.js';
 import { AuthGuard } from './common/auth/auth-guard.js';
-import { StubSessionsService } from './common/dev/stub-sessions.service.js';
 import { errorHandler } from './common/http/error-handler.js';
 import { AttendanceRepository } from './data/attendance/AttendanceRepository.js';
+import { SessionsRepository } from './data/sessions/SessionsRepository.js';
 import { AttendanceController } from './presentation/attendance/AttendanceController.js';
 import { AttendanceRoutes } from './presentation/attendance/AttendanceRoutes.js';
+import { SessionsController } from './presentation/sessions/SessionsController.js';
+import { SessionsRoutes } from './presentation/sessions/SessionsRoutes.js';
 
 export function createApp() {
   const app = express();
@@ -19,8 +24,7 @@ export function createApp() {
     res.json({ status: 'ok' });
   });
 
-  // TODO: swap the stub for the real SessionsService once the sessions module exists.
-  const sessionsService = new StubSessionsService();
+  const sessionsService = new SessionsService(new SessionsRepository(), new QrTokenFactory());
 
   const attendanceRepository = new AttendanceRepository();
   const attendanceService = new AttendanceService({
@@ -34,9 +38,11 @@ export function createApp() {
   });
   // Without this registration no absences are created when a session closes.
   sessionsService.addSessionClosedListener(attendanceService);
+  // Closes OPEN sessions at most 60 s after their endTime (and, at startup, those that ended while down).
+  new SessionScheduler(sessionsService, 60_000).start();
 
-  // Module routes (presentation layer) are mounted here, e.g.:
-  // app.use('/api/sessions', sessionsRouter);
+  // Module routes (presentation layer) are mounted here.
+  app.use('/api/sessions', SessionsRoutes.create(new SessionsController(sessionsService)));
   app.use(
     '/api/attendance',
     AttendanceRoutes.create(new AttendanceController(attendanceService, AuthGuard), AuthGuard),
