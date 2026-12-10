@@ -9,13 +9,13 @@ A QR-based attendance system for UBT. Professors open a class session that shows
 
 | Anëtari / Member | Moduli / Module | Paketat / Packages | Klasat / Classes |
 |---|---|---|---|
-| Eriki | Sessions | `presentation/sessions`, `business/sessions`, `data/sessions`, `frontend/src/modules/sessions` | `SessionsController`, `SessionsService`, `QrTokenFactory`, `SessionsRepository` |
-| Albioni | Attendance | `presentation/attendance`, `business/attendance`, `data/attendance`, `frontend/src/modules/attendance` | `AttendanceController`, `AttendanceService`, `ScanValidator`, `AttendanceRepository` |
-| Amiri | Reports | `presentation/reports`, `business/reports`, `data/reports`, `frontend/src/modules/reports` | `ReportsController`, `ReportsService`, `ExportStrategy` (`CsvExport`, `PdfExport`), `ReportsRepository` |
+| Eriki | Sessions | `presentation/sessions`, `business/sessions`, `data/sessions`, `frontend/src/modules/sessions` | `SessionsRoutes`, `SessionsController`, `ISessionsService`, `SessionsService`, `QrTokenFactory`, `SessionScheduler`, `SessionClosedListener`, `SessionStatus`, `SessionsRepository`, `ProfessorSessionPage` |
+| Albioni | Attendance | `presentation/attendance`, `business/attendance`, `data/attendance`, `frontend/src/modules/attendance` | `AttendanceRoutes`, `AttendanceController`, `IAttendanceService`, `AttendanceService`, `ScanValidator`, `ScanRule` (`ActiveStudentRule`, `EnrollmentRule`, `DuplicateScanRule`), `ScanContext`, `AttendanceStatus`, `AttendanceRepository`, `ScanPage` |
+| Amiri | Reports | `presentation/reports`, `business/reports`, `data/reports`, `frontend/src/modules/reports` | `ReportsRoutes`, `ReportsController`, `IReportsService`, `ReportsService`, `AttendanceCalculator`, `ReportExporter` (`CsvReportExporter`, `PdfReportExporter`), `AttendanceReport`, `StudentSummary`, `CourseAttendance`, `ExportFile`, `LimitStatus`, `ReportsRepository`, `ReportsPage`, `MyAttendancePage` |
 | Ermiri | Justifications | `presentation/justifications`, `business/justifications`, `data/justifications`, `frontend/src/modules/justifications` | `JustificationsController`, `JustificationsService`, `NotificationObserver`, `JustificationsRepository` |
-| Të gjithë / All | Shared work | `common/` (auth, config, database), `prisma/schema.prisma`, `packages/shared` | `Database`, `HttpError`, auth (User, Student, Professor, Course, Enrollment) |
+| Të gjithë / All | Shared work | `common/` (auth, config, database, errors, http), `prisma/schema.prisma`, `packages/shared` | `Database`, `HttpError`, `DomainError`, auth (User, Student, Professor, Course, Enrollment) |
 
-Class names are a proposal and must match the DDD once it is written.
+Class names for sessions, attendance and reports follow the SAD (DeSCRIPTR, sections 4.3–4.5). Justifications is still a proposal until its DeSCRIPTR is written. All names must match the DDD.
 
 Backend paths are relative to `packages/backend/src/`.
 
