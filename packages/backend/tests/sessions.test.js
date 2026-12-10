@@ -6,6 +6,7 @@ import { ISessionsService } from '../src/business/sessions/ISessionsService.js';
 import { QrToken } from '../src/business/sessions/QrToken.js';
 import { QrTokenFactory } from '../src/business/sessions/QrTokenFactory.js';
 import { SessionClosedListener } from '../src/business/sessions/SessionClosedListener.js';
+import { SessionsService } from '../src/business/sessions/SessionsService.js';
 import { SessionStatus } from '../src/business/sessions/SessionStatus.js';
 import { DomainError } from '../src/common/errors/domain-errors.js';
 
@@ -128,4 +129,202 @@ test('interfaces: every operation throws Not implemented', () => {
   const service = new ISessionsService();
   for (const op of operations) assert.throws(() => service[op](), /Not implemented/);
   assert.throws(() => new SessionClosedListener().onSessionClosed('s1'), /Not implemented/);
+});
+
+// ---------- SessionsService ----------
+
+/** In-memory SessionsRepository: same methods, returns plain records like Prisma. */
+class FakeSessionsRepository {
+  sessions = new Map();
+  tokens = [];
+
+  addSession(overrides = {}) {
+    const row = { ...makeSession(), tokens: undefined, ...overrides };
+    this.sessions.set(row.id, row);
+    return row;
+  }
+
+  async findById(id) {
+    return this.sessions.get(id) ?? null;
+  }
+  async findByProfessorAndDate(professorId, date) {
+    return [...this.sessions.values()]
+      .filter((s) => s.professorId === professorId && s.date.getTime() === date.getTime())
+      .sort((a, b) => a.startTime - b.startTime);
+  }
+  async findOpen() {
+    return [...this.sessions.values()].filter((s) => s.status === SessionStatus.OPEN);
+  }
+  async updateStatusIf(id, from, to) {
+    // Check and change without await in between, like the single UPDATE in the database.
+    const row = this.sessions.get(id);
+    if (row?.status !== from) return false;
+    this.sessions.set(id, { ...row, status: to });
+    return true;
+  }
+  async saveToken(sessionId, value, createdAt) {
+    const row = { id: `t${this.tokens.length + 1}`, sessionId, value, createdAt, lifetime: 30 };
+    this.tokens.push(row);
+    return row;
+  }
+  async findLatestToken(sessionId) {
+    const own = this.tokens.filter((t) => t.sessionId === sessionId);
+    return own.sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
+  }
+  async findTokenByValue(value) {
+    const token = this.tokens.find((t) => t.value === value);
+    return token ? { ...token, session: this.sessions.get(token.sessionId) } : null;
+  }
+}
+
+/** Service with a fake repository and a clock the test can move: `clock.now = ...`. */
+function setupService({ at = T0 } = {}) {
+  const clock = { now: at };
+  const now = () => clock.now;
+  const repository = new FakeSessionsRepository();
+  const service = new SessionsService(repository, new QrTokenFactory(now), now);
+  return { service, repository, clock };
+}
+
+test('getSession returns a ClassSession, or NotFoundError', async () => {
+  const { service, repository } = setupService();
+  repository.addSession();
+  const session = await service.getSession('s1');
+  assert.ok(session instanceof ClassSession);
+  assert.equal(session.id, 's1');
+  await assert.rejects(service.getSession('missing'), { name: 'NotFoundError' });
+});
+
+test('getSessionsForProfessor: only that professor and day, ordered by startTime', async () => {
+  const { service, repository } = setupService();
+  repository.addSession({ id: 'late', startTime: new Date('2026-12-10T13:00:00Z') });
+  repository.addSession({ id: 'early', startTime: new Date('2026-12-10T08:00:00Z') });
+  repository.addSession({ id: 'other-prof', professorId: 'p2' });
+  repository.addSession({ id: 'other-day', date: new Date('2026-12-11') });
+
+  const sessions = await service.getSessionsForProfessor('p1', new Date('2026-12-10'));
+  assert.deepEqual(sessions.map((s) => s.id), ['early', 'late']);
+  assert.deepEqual(await service.getSessionsForProfessor('p1', new Date('2026-12-12')), []);
+});
+
+test('getSessionsForProfessor: invalid date or missing professor is InvalidInputError', async () => {
+  const { service } = setupService();
+  await assert.rejects(service.getSessionsForProfessor('p1', new Date('nonsense')), {
+    name: 'InvalidInputError',
+  });
+  await assert.rejects(service.getSessionsForProfessor('p1', '2026-12-10'), {
+    name: 'InvalidInputError',
+  });
+  await assert.rejects(service.getSessionsForProfessor('', new Date('2026-12-10')), {
+    name: 'InvalidInputError',
+  });
+});
+
+test('openSession: SCHEDULED → OPEN with exactly one new token (createdAt = now, 30 s)', async () => {
+  const { service, repository } = setupService();
+  repository.addSession();
+  const session = await service.openSession('s1', 'p1');
+
+  assert.ok(session instanceof ClassSession);
+  assert.equal(session.status, SessionStatus.OPEN);
+  assert.equal(repository.sessions.get('s1').status, SessionStatus.OPEN);
+  assert.equal(repository.tokens.length, 1);
+  assert.equal(repository.tokens[0].sessionId, 's1');
+  assert.equal(repository.tokens[0].createdAt, T0);
+  assert.equal(repository.tokens[0].lifetime, 30);
+});
+
+test('openSession: another professor is ForbiddenError, nothing changes', async () => {
+  const { service, repository } = setupService();
+  repository.addSession();
+  await assert.rejects(service.openSession('s1', 'p2'), { name: 'ForbiddenError' });
+  assert.equal(repository.sessions.get('s1').status, SessionStatus.SCHEDULED);
+  assert.equal(repository.tokens.length, 0);
+});
+
+test('openSession: not SCHEDULED, or already ended, is InvalidStateError', async () => {
+  const { service, repository, clock } = setupService();
+  repository.addSession({ id: 'open', status: SessionStatus.OPEN });
+  repository.addSession({ id: 'closed', status: SessionStatus.CLOSED });
+  repository.addSession({ id: 'ended' });
+  await assert.rejects(service.openSession('open', 'p1'), { name: 'InvalidStateError' });
+  await assert.rejects(service.openSession('closed', 'p1'), { name: 'InvalidStateError' });
+  await assert.rejects(service.openSession('missing', 'p1'), { name: 'NotFoundError' });
+
+  clock.now = END; // exactly at endTime it may still be opened
+  repository.addSession({ id: 'at-end' });
+  await service.openSession('at-end', 'p1');
+  clock.now = secondsAfter(END, 1);
+  await assert.rejects(service.openSession('ended', 'p1'), { name: 'InvalidStateError' });
+  assert.equal(repository.tokens.length, 1);
+});
+
+test('openSession: two concurrent opens, only one wins and one token is created', async () => {
+  const { service, repository } = setupService();
+  repository.addSession();
+  const results = await Promise.allSettled([
+    service.openSession('s1', 'p1'),
+    service.openSession('s1', 'p1'),
+  ]);
+  assert.deepEqual(results.map((r) => r.status).sort(), ['fulfilled', 'rejected']);
+  assert.equal(results.find((r) => r.reason).reason.name, 'InvalidStateError');
+  assert.equal(repository.tokens.length, 1);
+});
+
+test('getCurrentToken: same token for 30 s, then a new one; old tokens are kept', async () => {
+  const { service, repository, clock } = setupService();
+  repository.addSession();
+  await service.openSession('s1', 'p1');
+  const first = await service.getCurrentToken('s1');
+  assert.ok(first instanceof QrToken);
+
+  clock.now = secondsAfter(T0, 30);
+  assert.equal((await service.getCurrentToken('s1')).value, first.value);
+
+  clock.now = secondsAfter(T0, 30.001);
+  const second = await service.getCurrentToken('s1');
+  assert.notEqual(second.value, first.value);
+  assert.equal(second.createdAt, clock.now);
+  assert.equal(repository.tokens.length, 2);
+});
+
+test('getCurrentToken: only for an OPEN session', async () => {
+  const { service, repository } = setupService();
+  repository.addSession();
+  await assert.rejects(service.getCurrentToken('s1'), { name: 'InvalidStateError' });
+  await assert.rejects(service.getCurrentToken('missing'), { name: 'NotFoundError' });
+  assert.equal(repository.tokens.length, 0);
+});
+
+test('validateToken: returns the session up to 30 + 5 s, then InvalidTokenError', async () => {
+  const { service, repository, clock } = setupService();
+  repository.addSession();
+  await service.openSession('s1', 'p1');
+  const { value } = await service.getCurrentToken('s1');
+
+  clock.now = secondsAfter(T0, 34);
+  const session = await service.validateToken(value);
+  assert.ok(session instanceof ClassSession);
+  assert.equal(session.id, 's1');
+  assert.equal(session.startTime, START); // what attendance uses for PRESENT / LATE
+
+  clock.now = secondsAfter(T0, 35);
+  await service.validateToken(value);
+  clock.now = secondsAfter(T0, 36);
+  await assert.rejects(service.validateToken(value), { name: 'InvalidTokenError' });
+});
+
+test('validateToken: empty, unknown, or session not OPEN is InvalidTokenError; nothing changes', async () => {
+  const { service, repository } = setupService();
+  repository.addSession();
+  await service.openSession('s1', 'p1');
+  const { value } = await service.getCurrentToken('s1');
+
+  await assert.rejects(service.validateToken(''), { name: 'InvalidTokenError' });
+  await assert.rejects(service.validateToken(undefined), { name: 'InvalidTokenError' });
+  await assert.rejects(service.validateToken('forged'), { name: 'InvalidTokenError' });
+
+  repository.sessions.set('s1', { ...repository.sessions.get('s1'), status: SessionStatus.CLOSED });
+  await assert.rejects(service.validateToken(value), { name: 'InvalidTokenError' });
+  assert.equal(repository.tokens.length, 1);
 });
