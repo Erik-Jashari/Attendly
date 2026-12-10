@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ClassSession } from '../src/business/sessions/ClassSession.js';
 import { InvalidTokenError } from '../src/business/sessions/InvalidTokenError.js';
+import { ISessionsService } from '../src/business/sessions/ISessionsService.js';
 import { QrToken } from '../src/business/sessions/QrToken.js';
+import { QrTokenFactory } from '../src/business/sessions/QrTokenFactory.js';
+import { SessionClosedListener } from '../src/business/sessions/SessionClosedListener.js';
 import { SessionStatus } from '../src/business/sessions/SessionStatus.js';
 import { DomainError } from '../src/common/errors/domain-errors.js';
 
@@ -86,4 +89,43 @@ test('InvalidTokenError is a DomainError that attendance recognises by name', ()
   assert.ok(err instanceof DomainError);
   assert.equal(err.name, 'InvalidTokenError');
   assert.equal(err.code, 'INVALID_TOKEN');
+});
+
+// ---------- QrTokenFactory ----------
+
+test('QrTokenFactory: new unsaved token with createdAt = now and lifetime 30', () => {
+  const token = new QrTokenFactory(() => T0).create('s1');
+  assert.ok(token instanceof QrToken);
+  assert.equal(token.id, undefined);
+  assert.equal(token.sessionId, 's1');
+  assert.equal(token.createdAt, T0);
+  assert.equal(token.lifetime, 30);
+});
+
+test('QrTokenFactory: 128-bit base64url values (22 characters), all different', () => {
+  const factory = new QrTokenFactory();
+  const values = Array.from({ length: 1000 }, () => factory.create('s1').value);
+  for (const value of values) assert.match(value, /^[A-Za-z0-9_-]{22}$/);
+  assert.equal(new Set(values).size, values.length);
+});
+
+test('QrTokenFactory: a session id is required', () => {
+  assert.throws(() => new QrTokenFactory().create(''), { name: 'InvalidInputError' });
+});
+
+// ---------- interfaces ----------
+
+test('interfaces: every operation throws Not implemented', () => {
+  const operations = [
+    'openSession',
+    'closeSession',
+    'getCurrentToken',
+    'validateToken',
+    'getSession',
+    'getSessionsForProfessor',
+    'addSessionClosedListener',
+  ];
+  const service = new ISessionsService();
+  for (const op of operations) assert.throws(() => service[op](), /Not implemented/);
+  assert.throws(() => new SessionClosedListener().onSessionClosed('s1'), /Not implemented/);
 });
