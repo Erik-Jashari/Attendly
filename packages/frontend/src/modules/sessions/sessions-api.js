@@ -15,7 +15,11 @@ async function request(method, path) {
   }
   if (response.status === 204) return null;
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error ?? 'Kërkesa dështoi.');
+  if (!response.ok) {
+    const error = new Error(body.error ?? 'Kërkesa dështoi.');
+    error.status = response.status; // e.g. 409 = the session is no longer open
+    throw error;
+  }
   return body;
 }
 
@@ -33,4 +37,12 @@ export function openSession(sessionId) {
 
 export function closeSession(sessionId) {
   return request('POST', `/${encodeURIComponent(sessionId)}/close`);
+}
+
+/**
+ * The current QR token of an OPEN session (the server rotates it every 30 s).
+ * @returns {Promise<{value: string, expiresAt: string}>}
+ */
+export function getCurrentQr(sessionId) {
+  return request('GET', `/${encodeURIComponent(sessionId)}/qr`);
 }

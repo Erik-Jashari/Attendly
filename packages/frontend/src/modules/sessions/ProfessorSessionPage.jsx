@@ -1,6 +1,10 @@
 import { SessionStatus } from '@attendly/shared';
-import { useEffect, useState } from 'react';
-import { closeSession, getMySessions, openSession } from './sessions-api.js';
+import { QRCodeSVG } from 'qrcode.react';
+import { useCallback, useEffect, useState } from 'react';
+import { closeSession, getCurrentQr, getMySessions, openSession } from './sessions-api.js';
+
+/** How often the page asks for the current code. The server decides when it rotates (every 30 s). */
+const QR_POLL_MS = 5000;
 
 const STATUS_TEXT = {
   [SessionStatus.SCHEDULED]: 'E planifikuar',
@@ -18,7 +22,67 @@ function localToday() {
 const formatTime = (iso) =>
   new Date(iso).toLocaleTimeString('sq-AL', { hour: '2-digit', minute: '2-digit', hour12: false });
 
-/** The professor's page: today's sessions with Open / Close buttons. */
+/**
+ * Shows the current QR code of an OPEN session, for the students in the room to scan.
+ * Polls every 5 s; when the server says the session is no longer open (409, e.g. it was
+ * closed automatically at its end time), it calls onClosed so the page reloads the list.
+ */
+function CurrentQr({ sessionId, onClosed }) {
+  const [token, setToken] = useState(null);
+  const [error, setError] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    let cancelled = false;
+    async function pollToken() {
+      try {
+        const current = await getCurrentQr(sessionId);
+        if (cancelled) return;
+        setToken(current);
+        setError(null);
+      } catch (err) {
+        if (cancelled) return;
+        if (err.status === 409) onClosed();
+        else setError(err.message);
+      }
+    }
+    pollToken();
+    const timer = setInterval(pollToken, QR_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [sessionId, onClosed]);
+
+  // Ticks once a second, only for the countdown text.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  if (error) return <p style={{ color: 'crimson' }}>{error}</p>;
+  if (!token) return <p>Duke ngarkuar kodin QR…</p>;
+
+  const secondsLeft = Math.max(0, Math.ceil((Date.parse(token.expiresAt) - now) / 1000));
+  return (
+    <div style={{ margin: '24px auto' }}>
+      <QRCodeSVG
+        value={token.value}
+        size={320}
+        marginSize={2}
+        bgColor="#ffffff"
+        fgColor="#000000"
+        title="Kodi QR i seancës"
+      />
+      <p>{secondsLeft > 0 ? `Kodi ndërrohet pas ${secondsLeft} s` : 'Duke ndërruar kodin…'}</p>
+      <p>
+        Kodi: <code>{token.value}</code>
+      </p>
+    </div>
+  );
+}
+
+/** The professor's page: today's sessions with Open / Close buttons, and the QR code of the open one. */
 export default function ProfessorSessionPage() {
   const [today] = useState(localToday);
   const [sessions, setSessions] = useState(null);
@@ -35,7 +99,16 @@ export default function ProfessorSessionPage() {
     };
   }, [today]);
 
-  /** Runs an open/close request, then reloads the list (the server is the source of truth). */
+  /** Reloads the list from the server (the source of truth for each session's status). */
+  const reload = useCallback(async () => {
+    try {
+      setSessions(await getMySessions(today));
+    } catch (err) {
+      setMessage({ ok: false, text: err.message });
+    }
+  }, [today]);
+
+  /** Runs an open/close request, then reloads the list. */
   async function run(sessionId, action, successText) {
     setBusyId(sessionId);
     setMessage(null);
@@ -45,13 +118,11 @@ export default function ProfessorSessionPage() {
     } catch (err) {
       setMessage({ ok: false, text: err.message });
     }
-    try {
-      setSessions(await getMySessions(today));
-    } catch (err) {
-      setMessage({ ok: false, text: err.message });
-    }
+    await reload();
     setBusyId(null);
   }
+
+  const openOne = sessions?.find((s) => s.status === SessionStatus.OPEN);
 
   function handleClose(session) {
     const confirmed = window.confirm(
@@ -116,6 +187,8 @@ export default function ProfessorSessionPage() {
           {message.text}
         </p>
       )}
+
+      {openOne && <CurrentQr key={openOne.id} sessionId={openOne.id} onClosed={reload} />}
     </section>
   );
 }
