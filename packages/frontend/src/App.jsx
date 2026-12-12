@@ -1,28 +1,36 @@
+import { UserRole } from '@attendly/shared';
 import { useState } from 'react';
+import { getAuth, logout } from './common/auth.js';
+import LoginPage from './common/LoginPage.jsx';
 import ScanPage from './modules/attendance/ScanPage.jsx';
 import ProfessorSessionPage from './modules/sessions/ProfessorSessionPage.jsx';
 
-// Temporary switch until the shared login exists; then the user's role decides the page.
-const VIEWS = {
-  student: { label: 'Studenti', Page: ScanPage },
-  professor: { label: 'Profesori', Page: ProfessorSessionPage },
+/** The user's role decides the page. */
+const PAGES = {
+  [UserRole.STUDENT]: ScanPage,
+  [UserRole.PROFESSOR]: ProfessorSessionPage,
 };
 
 function App() {
-  const [view, setView] = useState('student');
-  const { Page } = VIEWS[view];
+  const [auth, setAuth] = useState(getAuth);
+  const Page = PAGES[auth?.user.role];
 
   return (
     <main>
       <h1>Attendly</h1>
-      <nav style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 16 }}>
-        {Object.entries(VIEWS).map(([key, { label }]) => (
-          <button key={key} type="button" disabled={key === view} onClick={() => setView(key)}>
-            {label}
-          </button>
-        ))}
-      </nav>
-      <Page />
+      {!auth ? (
+        <LoginPage onLogin={setAuth} />
+      ) : (
+        <>
+          <p>
+            {auth.user.firstName} {auth.user.lastName}{' '}
+            <button type="button" onClick={logout}>
+              Dil
+            </button>
+          </p>
+          {Page ? <Page /> : <p>Nuk ka ende faqe për këtë rol.</p>}
+        </>
+      )}
     </main>
   );
 }

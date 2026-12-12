@@ -1,16 +1,15 @@
-// TEMPORARY until the shared authentication is written (team work).
-// Contract the modules rely on: requireRole(role) middleware and currentUser(req).
-import { env } from '../config/env.js';
+// Protects routes. Modules use requireRole(role) as middleware and currentUser(req) afterwards.
 import { ForbiddenError, HttpError } from '../http/error-handler.js';
+import { readToken } from './token.js';
 
 export const AuthGuard = {
   requireRole(role) {
     return (req, _res, next) => {
-      // Dev mode only: trusts headers. Without DEV_STUBS every request is rejected.
-      const id = env.devStubs ? req.get('x-dev-user-id') : undefined;
-      if (!id) throw new HttpError(401, 'Duhet të kyçeni.');
-      if (req.get('x-dev-role') !== role) throw new ForbiddenError();
-      req.user = { id, role };
+      // Expects the header "Authorization: Bearer <token>".
+      const user = readToken(req.get('authorization')?.replace('Bearer ', ''));
+      if (!user) throw new HttpError(401, 'Duhet të kyçeni.');
+      if (user.role !== role) throw new ForbiddenError();
+      req.user = user;
       next();
     };
   },

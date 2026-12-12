@@ -1,16 +1,12 @@
-// Temporary dev login until the shared authentication exists (see backend common/auth).
-function devHeaders() {
-  const id = import.meta.env.DEV ? import.meta.env.VITE_DEV_STUDENT_ID : undefined;
-  return id ? { 'x-dev-user-id': id, 'x-dev-role': 'STUDENT' } : {};
-}
+import { apiFetch } from '../../common/auth.js';
 
 /** @returns {Promise<{status: 'PRESENT' | 'LATE'}>} rejects with a message in Albanian */
 export async function sendScan(token) {
   let response;
   try {
-    response = await fetch('/api/attendance/scan', {
+    response = await apiFetch('/api/attendance/scan', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...devHeaders() },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token }),
     });
   } catch {

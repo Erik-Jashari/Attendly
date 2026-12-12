@@ -13,7 +13,5 @@ function required(name) {
 export const env = Object.freeze({
   databaseUrl: required('DATABASE_URL'),
   port: Number(process.env.PORT ?? 3000),
-  // Temporary auth stub (common/auth); never active in production.
-  devStubs: process.env.DEV_STUBS === 'true' && process.env.NODE_ENV !== 'production',
   jwtSecret: required('JWT_SECRET'),
 });
