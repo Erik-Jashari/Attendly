@@ -1,11 +1,13 @@
 /* global process, console */
 // Development data for manual testing. Safe to run again: it resets the test session.
-// The ids match the dev "login" (VITE_DEV_STUDENT_ID / VITE_DEV_PROFESSOR_ID in the frontend).
+// Every account logs in as <id>@attendly.test with the password below.
+import bcrypt from 'bcryptjs';
 import { Database } from '../src/common/database/prisma.client.js';
 
 if (process.env.NODE_ENV === 'production') throw new Error('The seed is for development only.');
 
 const db = Database.getClient();
+const passwordHash = await bcrypt.hash('attendly123', 10);
 
 const upsert = (model, data) =>
   db[model].upsert({ where: { id: data.id }, create: data, update: data });
@@ -16,7 +18,7 @@ const person = (id, firstName, lastName, role) => ({
   lastName,
   role,
   email: `${id}@attendly.test`,
-  passwordHash: 'no-login-yet',
+  passwordHash,
   isActive: true,
 });
 
@@ -69,4 +71,5 @@ await upsert('classSession', {
 });
 
 await Database.disconnect();
-console.log('Seeded: dev-professor, dev-student, dev-student-2 and one session for today.');
+console.log('Seeded: one session for today. Log in as dev-professor@attendly.test or');
+console.log('dev-student@attendly.test (password: attendly123).');
