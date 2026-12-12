@@ -23,13 +23,20 @@ Backend paths are relative to `packages/backend/src/`.
 
 ```bash
 npm install                       # installs all workspaces from the root
-cp packages/backend/.env.example packages/backend/.env   # then set DATABASE_URL
+cp packages/backend/.env.example packages/backend/.env   # then set DATABASE_URL and JWT_SECRET
 npm run db:generate               # generate the Prisma client (after install / schema changes)
 npm run db:migrate                # apply Prisma migrations
+npm run db:seed                   # test accounts and one session for today
 npm run dev:backend               # http://localhost:3000/api/health
 npm run dev:frontend
 npm run lint                      # also checks the layered architecture rules
 ```
+
+## Login (development)
+
+After `npm run db:seed`, log in with `dev-professor@attendly.test` or `dev-student@attendly.test`, password `attendly123`.
+
+Protect a route with `AuthGuard.requireRole(role)` and read the user with `AuthGuard.currentUser(req)`. In the frontend, call the API with `apiFetch` from `common/auth.js`.
 
 ## Architecture rules
 
