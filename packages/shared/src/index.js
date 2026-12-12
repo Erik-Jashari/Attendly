@@ -10,4 +10,5 @@ export const UserRole = Object.freeze({
 });
 
 export * from './attendance.js';
+export * from './reports.js';
 export * from './sessions.js';
