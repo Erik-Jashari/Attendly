@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
+/* global fetch */
+import express from 'express';
 import { AttendanceCalculator } from '../src/business/reports/AttendanceCalculator.js';
 import { AttendanceReport } from '../src/business/reports/AttendanceReport.js';
 import { CsvReportExporter } from '../src/business/reports/CsvReportExporter.js';
@@ -9,7 +11,11 @@ import { LimitStatus } from '../src/business/reports/LimitStatus.js';
 import { ReportsService } from '../src/business/reports/ReportsService.js';
 import { StudentSummary } from '../src/business/reports/StudentSummary.js';
 import { ReportsRepository } from '../src/data/reports/ReportsRepository.js';
+import { createToken } from '../src/common/auth/token.js';
 import { DomainErrorCode } from '../src/common/errors/domain-errors.js';
+import { errorHandler } from '../src/common/http/error-handler.js';
+import { ReportsController } from '../src/presentation/reports/ReportsController.js';
+import { ReportsRoutes } from '../src/presentation/reports/ReportsRoutes.js';
 
 const calc = new AttendanceCalculator();
 const records = (...statuses) => statuses.map((status) => ({ status }));
@@ -291,4 +297,71 @@ test('PdfReportExporter: many students continue on a second page', async () => {
   const file = await new PdfReportExporter().export(report);
   const pages = file.content.toString('latin1').match(/\/Type \/Page\b/g) ?? [];
   assert.ok(pages.length >= 2, `expected at least 2 pages, got ${pages.length}`);
+});
+
+// ---------- ReportsRoutes + ReportsController (real HTTP, real JWT, fake data) ----------
+
+async function withReportsServer(run) {
+  const { service } = setupReports();
+  service.registerExporter(new CsvReportExporter());
+  const app = express();
+  app.use('/api/reports', ReportsRoutes.create(new ReportsController(service)));
+  app.use(errorHandler);
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once('listening', resolve));
+  const base = `http://localhost:${server.address().port}/api/reports`;
+  const get = (path, user) =>
+    fetch(base + path, { headers: user ? { authorization: `Bearer ${createToken(user)}` } : {} });
+  try {
+    await run(get);
+  } finally {
+    server.close();
+  }
+}
+
+const professor = { id: 'p1', role: 'PROFESSOR' };
+const student = { id: 's1', role: 'STUDENT' };
+
+test('GET /courses/:id: the professor gets the report as JSON', async () => {
+  await withReportsServer(async (get) => {
+    const res = await get('/courses/k1?from=2026-12-03&to=2026-12-10', professor);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.courseCode, 'SE101');
+    assert.equal(body.studentsOverLimit, 1);
+    assert.equal(body.students.length, 2);
+  });
+});
+
+test('GET /courses/:id: no login 401, a student 403, another professor 403, bad period 400', async () => {
+  await withReportsServer(async (get) => {
+    const path = '/courses/k1?from=2026-12-03&to=2026-12-10';
+    assert.equal((await get(path)).status, 401);
+    assert.equal((await get(path, student)).status, 403);
+    assert.equal((await get(path, { id: 'p2', role: 'PROFESSOR' })).status, 403);
+    assert.equal((await get('/courses/kX?from=2026-12-03&to=2026-12-10', professor)).status, 404);
+    assert.equal((await get('/courses/k1?from=12/03/2026&to=2026-12-10', professor)).status, 400);
+    assert.equal((await get('/courses/k1', professor)).status, 400);
+  });
+});
+
+test('GET /courses/:id/export: a CSV download with its file name; unknown format 400', async () => {
+  await withReportsServer(async (get) => {
+    const res = await get('/courses/k1/export?from=2026-12-03&to=2026-12-10&format=csv', professor);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type'), /^text\/csv/);
+    assert.match(res.headers.get('content-disposition'), /attachment; filename="?raporti_SE101_2026-12-03_2026-12-10\.csv"?/);
+    assert.ok((await res.text()).includes('Arta Berisha'));
+    const bad = await get('/courses/k1/export?from=2026-12-03&to=2026-12-10&format=xls', professor);
+    assert.equal(bad.status, 400);
+  });
+});
+
+test('GET /me: the student id comes from the login, a professor gets 403', async () => {
+  await withReportsServer(async (get) => {
+    const res = await get('/me', student);
+    assert.equal(res.status, 200);
+    assert.deepEqual((await res.json()).map((c) => c.courseName), ['Databaza', 'Software']);
+    assert.equal((await get('/me', professor)).status, 403);
+  });
 });
