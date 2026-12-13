@@ -4,6 +4,7 @@ import { AttendanceCalculator } from '../src/business/reports/AttendanceCalculat
 import { AttendanceReport } from '../src/business/reports/AttendanceReport.js';
 import { LimitStatus } from '../src/business/reports/LimitStatus.js';
 import { StudentSummary } from '../src/business/reports/StudentSummary.js';
+import { ReportsRepository } from '../src/data/reports/ReportsRepository.js';
 
 const calc = new AttendanceCalculator();
 const records = (...statuses) => statuses.map((status) => ({ status }));
@@ -65,4 +66,26 @@ test('AttendanceReport cannot be changed after creation', () => {
   assert.throws(() => { 'use strict'; report.attendanceRate = 0; }, TypeError);
   assert.throws(() => report.students.push(student), TypeError);
   assert.throws(() => { student.absent = 5; }, TypeError);
+});
+
+// ---------- ReportsRepository (with a fake Prisma client) ----------
+
+test('ReportsRepository.teachesCourse asks for the "teaches" link and returns a Boolean', async () => {
+  let where;
+  const db = { course: { count: async (q) => { where = q.where; return 1; } } };
+  assert.equal(await new ReportsRepository(db).teachesCourse('p1', 'k1'), true);
+  assert.deepEqual(where, { id: 'k1', professors: { some: { id: 'p1' } } });
+});
+
+test('ReportsRepository.findActiveStudents returns only the students of ACTIVE enrollments', async () => {
+  let where;
+  const student = { id: 's1', studentNumber: '001', firstName: 'A', lastName: 'B' };
+  const db = { enrollment: { findMany: async (q) => { where = q.where; return [{ student }]; } } };
+  assert.deepEqual(await new ReportsRepository(db).findActiveStudents('k1'), [student]);
+  assert.deepEqual(where, { courseId: 'k1', status: 'ACTIVE' });
+});
+
+test('ReportsRepository.findCoursesByIds does not query the database for an empty list', async () => {
+  const db = { course: { findMany: async () => assert.fail('should not query') } };
+  assert.deepEqual(await new ReportsRepository(db).findCoursesByIds([]), []);
 });
