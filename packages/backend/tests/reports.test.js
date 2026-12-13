@@ -3,8 +3,10 @@ import { test } from 'node:test';
 import { AttendanceCalculator } from '../src/business/reports/AttendanceCalculator.js';
 import { AttendanceReport } from '../src/business/reports/AttendanceReport.js';
 import { LimitStatus } from '../src/business/reports/LimitStatus.js';
+import { ReportsService } from '../src/business/reports/ReportsService.js';
 import { StudentSummary } from '../src/business/reports/StudentSummary.js';
 import { ReportsRepository } from '../src/data/reports/ReportsRepository.js';
+import { DomainErrorCode } from '../src/common/errors/domain-errors.js';
 
 const calc = new AttendanceCalculator();
 const records = (...statuses) => statuses.map((status) => ({ status }));
@@ -88,4 +90,130 @@ test('ReportsRepository.findActiveStudents returns only the students of ACTIVE e
 test('ReportsRepository.findCoursesByIds does not query the database for an empty list', async () => {
   const db = { course: { findMany: async () => assert.fail('should not query') } };
   assert.deepEqual(await new ReportsRepository(db).findCoursesByIds([]), []);
+});
+
+// ---------- ReportsService (with fake repository, attendance and sessions) ----------
+
+const day = (d) => new Date(`2026-12-${String(d).padStart(2, '0')}T00:00:00Z`);
+
+function setupReports() {
+  // Course k1 (max 2 absences), taught by p1; two active students.
+  const sessions = new Map([
+    ['c1', { id: 'c1', courseId: 'k1', status: 'CLOSED', date: day(1), startTime: day(1) }],
+    ['c2', { id: 'c2', courseId: 'k1', status: 'CLOSED', date: day(5), startTime: day(5) }],
+    ['c3', { id: 'c3', courseId: 'k1', status: 'CLOSED', date: day(8), startTime: day(8) }],
+    ['c4', { id: 'c4', courseId: 'k1', status: 'OPEN', date: day(9), startTime: day(9) }],
+    ['c9', { id: 'c9', courseId: 'k2', status: 'CLOSED', date: day(6), startTime: day(6) }],
+  ]);
+  const records = [
+    { id: 'r1', sessionId: 'c1', studentId: 's1', status: 'ABSENT' }, // before the period
+    { id: 'r2', sessionId: 'c2', studentId: 's1', status: 'ABSENT' },
+    { id: 'r3', sessionId: 'c3', studentId: 's1', status: 'ABSENT' },
+    { id: 'r4', sessionId: 'c4', studentId: 's1', status: 'PRESENT' }, // OPEN: not counted
+    { id: 'r5', sessionId: 'c1', studentId: 's2', status: 'PRESENT' },
+    { id: 'r6', sessionId: 'c2', studentId: 's2', status: 'LATE' },
+    { id: 'r7', sessionId: 'c3', studentId: 's2', status: 'EXCUSED' },
+    { id: 'r8', sessionId: 'c9', studentId: 's1', status: 'PRESENT' }, // other course
+  ];
+  const getSessionCalls = [];
+  const repository = {
+    async findCourse(id) {
+      if (id === 'k1') return { id: 'k1', code: 'SE101', name: 'Software', maxAbsences: 2 };
+      return null;
+    },
+    async teachesCourse(professorId) { return professorId === 'p1'; },
+    async findActiveStudents() {
+      return [
+        { id: 's1', studentNumber: '001', firstName: 'Arta', lastName: 'Berisha' },
+        { id: 's2', studentNumber: '002', firstName: 'Blerim', lastName: 'Gashi' },
+      ];
+    },
+    async findCoursesByIds(ids) {
+      const all = [
+        { id: 'k1', code: 'SE101', name: 'Software', maxAbsences: 2 },
+        { id: 'k2', code: 'DB201', name: 'Databaza', maxAbsences: 3 },
+      ];
+      return all.filter((c) => ids.includes(c.id));
+    },
+  };
+  const attendance = {
+    async getRecords(courseId, _from, to) {
+      return records.filter((r) => {
+        const s = sessions.get(r.sessionId);
+        return s.courseId === courseId && s.date <= to;
+      });
+    },
+    async getStudentRecords(studentId) {
+      return records
+        .filter((r) => r.studentId === studentId)
+        .sort((a, b) => sessions.get(b.sessionId).date - sessions.get(a.sessionId).date);
+    },
+  };
+  const sessionsService = {
+    async getSession(id) { getSessionCalls.push(id); return sessions.get(id); },
+  };
+  const now = new Date('2026-12-13T12:00:00Z');
+  const service = new ReportsService({ repository, attendance, sessions: sessionsService, now: () => now });
+  return { service, getSessionCalls, now };
+}
+
+test('generateReport: rate over the period, limit over the whole course up to "to"', async () => {
+  const { service, now } = setupReports();
+  const report = await service.generateReport('k1', 'p1', day(3), day(10));
+
+  assert.equal(report.courseCode, 'SE101');
+  assert.equal(report.generatedAt, now);
+  const [s1, s2] = report.students;
+  // s1: in the period ABSENT, ABSENT (c4 is OPEN); before it one more ABSENT → m = 3 > 2
+  assert.deepEqual([s1.present, s1.absent, s1.attendanceRate], [0, 2, 0]);
+  assert.equal(s1.unexcusedAbsences, 3);
+  assert.equal(s1.limitStatus, LimitStatus.OVER_LIMIT);
+  // s2: LATE and EXCUSED in the period → 100 %, no absences
+  assert.deepEqual([s2.late, s2.excused, s2.attendanceRate], [1, 1, 100]);
+  assert.equal(s2.limitStatus, LimitStatus.OK);
+  // course: LATE / (LATE + ABSENT + ABSENT) = 33.3 %
+  assert.equal(report.attendanceRate, 33.3);
+  assert.equal(report.studentsOverLimit, 1);
+});
+
+test('generateReport calls getSession once per session, not once per record', async () => {
+  const { service, getSessionCalls } = setupReports();
+  await service.generateReport('k1', 'p1', day(1), day(10));
+  assert.deepEqual(getSessionCalls.sort(), ['c1', 'c2', 'c3', 'c4']);
+});
+
+test('generateReport: unknown course → NOT_FOUND, other professor → FORBIDDEN', async () => {
+  const { service } = setupReports();
+  await assert.rejects(service.generateReport('kX', 'p1', day(1), day(2)), { code: DomainErrorCode.NOT_FOUND });
+  await assert.rejects(service.generateReport('k1', 'p2', day(1), day(2)), { code: DomainErrorCode.FORBIDDEN });
+});
+
+test('generateReport: "from" after "to" or an invalid date → INVALID_INPUT', async () => {
+  const { service } = setupReports();
+  await assert.rejects(service.generateReport('k1', 'p1', day(5), day(1)), { code: DomainErrorCode.INVALID_INPUT });
+  await assert.rejects(service.generateReport('k1', 'p1', new Date('x'), day(1)), { code: DomainErrorCode.INVALID_INPUT });
+});
+
+test('generateReport: no records in the period → attendanceRate is null', async () => {
+  const { service } = setupReports();
+  const report = await service.generateReport('k1', 'p1', day(20), day(25));
+  assert.equal(report.attendanceRate, null);
+  assert.equal(report.students[1].attendanceRate, null);
+});
+
+test('getStudentOverview: one CourseAttendance per course, sorted by name, only CLOSED sessions', async () => {
+  const { service } = setupReports();
+  const overview = await service.getStudentOverview('s1');
+
+  assert.deepEqual(overview.map((c) => c.courseName), ['Databaza', 'Software']);
+  const software = overview[1];
+  assert.deepEqual(software.records.map((r) => r.id), ['r3', 'r2', 'r1']); // newest first, no OPEN c4
+  assert.equal(software.unexcusedAbsences, 3);
+  assert.equal(software.limitStatus, LimitStatus.OVER_LIMIT);
+  assert.equal(overview[0].limitStatus, LimitStatus.OK);
+});
+
+test('getStudentOverview: a student without records gets an empty list', async () => {
+  const { service } = setupReports();
+  assert.deepEqual(await service.getStudentOverview('s3'), []);
 });
