@@ -101,7 +101,7 @@ export class ReportsService extends IReportsService {
       throw new InvalidInputError(`Formati "${format}" nuk mbështetet (të lejuara: ${known}).`);
     }
     const report = await this.generateReport(courseId, professorId, from, to);
-    const file = exporter.export(report);
+    const file = await exporter.export(report); // an exporter may be async (PDF)
     return new ExportFile({
       fileName: `raporti_${report.courseCode}_${isoDay(from)}_${isoDay(to)}.${exporter.format()}`,
       mimeType: file.mimeType,

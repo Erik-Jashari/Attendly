@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { AttendanceCalculator } from '../src/business/reports/AttendanceCalculator.js';
 import { AttendanceReport } from '../src/business/reports/AttendanceReport.js';
 import { CsvReportExporter } from '../src/business/reports/CsvReportExporter.js';
+import { PdfReportExporter } from '../src/business/reports/PdfReportExporter.js';
 import { LimitStatus } from '../src/business/reports/LimitStatus.js';
 import { ReportsService } from '../src/business/reports/ReportsService.js';
 import { StudentSummary } from '../src/business/reports/StudentSummary.js';
@@ -261,4 +262,33 @@ test('registerExporter rejects null or an object without format()/export()', () 
   const { service } = setupReports();
   assert.throws(() => service.registerExporter(null), { code: DomainErrorCode.INVALID_INPUT });
   assert.throws(() => service.registerExporter({ format: () => 'x' }), { code: DomainErrorCode.INVALID_INPUT });
+});
+
+// ---------- PdfReportExporter ----------
+
+test('PdfReportExporter: a valid PDF file, registered and exported like CSV', async () => {
+  const { service } = setupReports();
+  service.registerExporter(new PdfReportExporter());
+  const file = await service.exportReport('k1', 'p1', day(3), day(10), 'pdf');
+
+  assert.equal(file.mimeType, 'application/pdf');
+  assert.equal(file.fileName, 'raporti_SE101_2026-12-03_2026-12-10.pdf');
+  assert.equal(file.content.subarray(0, 5).toString('latin1'), '%PDF-');
+  assert.ok(file.content.subarray(-6).toString('latin1').includes('%%EOF'));
+});
+
+test('PdfReportExporter: many students continue on a second page', async () => {
+  const students = Array.from({ length: 80 }, (_, i) => new StudentSummary({
+    studentId: `s${i}`, studentNumber: String(i).padStart(3, '0'), fullName: `Studenti ${i}`,
+    present: 1, late: 0, absent: 0, excused: 0,
+    attendanceRate: 100, unexcusedAbsences: 0, limitStatus: LimitStatus.OK,
+  }));
+  const report = new AttendanceReport({
+    courseId: 'k1', courseCode: 'SE101', courseName: 'Software',
+    generatedAt: day(13), periodFrom: day(1), periodTo: day(10),
+    attendanceRate: 100, studentsOverLimit: 0, students,
+  });
+  const file = await new PdfReportExporter().export(report);
+  const pages = file.content.toString('latin1').match(/\/Type \/Page\b/g) ?? [];
+  assert.ok(pages.length >= 2, `expected at least 2 pages, got ${pages.length}`);
 });
