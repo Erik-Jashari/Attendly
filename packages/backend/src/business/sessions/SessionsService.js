@@ -73,7 +73,7 @@ export class SessionsService extends ISessionsService {
     if (!opened) throw new InvalidStateError('Seanca është hapur ose mbyllur tashmë.');
 
     const token = this.#tokenFactory.create(sessionId);
-    await this.#repository.saveToken(sessionId, token.value, token.createdAt);
+    await this.#repository.saveToken(sessionId, token.value, token.createdAt, token.lifetime);
     return new ClassSession({ ...session, status: SessionStatus.OPEN });
   }
 
@@ -89,7 +89,12 @@ export class SessionsService extends ISessionsService {
     }
     // Old tokens are kept (not deleted): a scan of the previous code is still accepted during the grace.
     const token = this.#tokenFactory.create(sessionId);
-    const saved = await this.#repository.saveToken(sessionId, token.value, token.createdAt);
+    const saved = await this.#repository.saveToken(
+      sessionId,
+      token.value,
+      token.createdAt,
+      token.lifetime,
+    );
     return QrToken.fromRecord(saved);
   }
 

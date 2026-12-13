@@ -65,6 +65,20 @@ test('ClassSession.fromRecord ignores extra fields and is immutable', () => {
   }, TypeError);
 });
 
+test('ClassSession.fromRecord keeps the course code and name only if the record has them', () => {
+  const withCourse = ClassSession.fromRecord({
+    ...makeSession(),
+    course: { code: 'DSS101', name: 'Dizajni i Sistemit të Softuerit' },
+  });
+  assert.equal(withCourse.courseCode, 'DSS101');
+  assert.equal(withCourse.courseName, 'Dizajni i Sistemit të Softuerit');
+  assert.equal(withCourse.course, undefined);
+
+  const withoutCourse = ClassSession.fromRecord({ ...makeSession() });
+  assert.equal(withoutCourse.courseCode, null);
+  assert.equal(withoutCourse.courseName, null);
+});
+
 // ---------- QrToken ----------
 
 test('QrToken: expires 30 s after createdAt', () => {
@@ -166,8 +180,8 @@ class FakeSessionsRepository {
     this.sessions.set(id, { ...row, status: to });
     return true;
   }
-  async saveToken(sessionId, value, createdAt) {
-    const row = { id: `t${this.tokens.length + 1}`, sessionId, value, createdAt, lifetime: 30 };
+  async saveToken(sessionId, value, createdAt, lifetime) {
+    const row = { id: `t${this.tokens.length + 1}`, sessionId, value, createdAt, lifetime };
     this.tokens.push(row);
     return row;
   }
@@ -209,6 +223,16 @@ test('getSessionsForProfessor: only that professor and day, ordered by startTime
   const sessions = await service.getSessionsForProfessor('p1', new Date('2026-12-10'));
   assert.deepEqual(sessions.map((s) => s.id), ['early', 'late']);
   assert.deepEqual(await service.getSessionsForProfessor('p1', new Date('2026-12-12')), []);
+});
+
+test('getSessionsForProfessor: each session carries its course code and name', async () => {
+  const { service, repository } = setupService();
+  repository.addSession({ course: { code: 'DSS101', name: 'Dizajni i Sistemit të Softuerit' } });
+
+  const [session] = await service.getSessionsForProfessor('p1', new Date('2026-12-10'));
+  assert.ok(session instanceof ClassSession);
+  assert.equal(session.courseCode, 'DSS101');
+  assert.equal(session.courseName, 'Dizajni i Sistemit të Softuerit');
 });
 
 test('getSessionsForProfessor: invalid date or missing professor is InvalidInputError', async () => {
@@ -290,6 +314,22 @@ test('getCurrentToken: same token for 30 s, then a new one; old tokens are kept'
   assert.notEqual(second.value, first.value);
   assert.equal(second.createdAt, clock.now);
   assert.equal(repository.tokens.length, 2);
+});
+
+test('the lifetime given by QrTokenFactory is the one that is saved', async () => {
+  const repository = new FakeSessionsRepository();
+  const factory = new QrTokenFactory(() => T0);
+  const create = factory.create.bind(factory);
+  factory.create = (sessionId) => new QrToken({ ...create(sessionId), lifetime: 60 });
+  const service = new SessionsService(repository, factory, () => T0);
+  repository.addSession();
+
+  await service.openSession('s1', 'p1');
+  assert.equal(repository.tokens[0].lifetime, 60);
+  // Still valid after 45 s, because it lives 60 s.
+  const token = await new SessionsService(repository, factory, () => secondsAfter(T0, 45))
+    .getCurrentToken('s1');
+  assert.equal(token.value, repository.tokens[0].value);
 });
 
 test('getCurrentToken: only for an OPEN session', async () => {

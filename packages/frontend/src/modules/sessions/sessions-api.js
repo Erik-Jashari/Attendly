@@ -20,7 +20,7 @@ async function request(method, path) {
 
 /**
  * @param {string} date YYYY-MM-DD
- * @returns {Promise<Array<{id: string, startTime: string, endTime: string, room: string, status: string}>>}
+ * @returns {Promise<Array<{id: string, courseCode: string, courseName: string, startTime: string, endTime: string, room: string, status: string}>>}
  */
 export function getMySessions(date) {
   return request('GET', `/mine?date=${encodeURIComponent(date)}`);

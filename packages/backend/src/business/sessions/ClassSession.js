@@ -16,8 +16,21 @@ export class ClassSession {
    * @param {Date} data.endTime
    * @param {string} data.room
    * @param {import('@attendly/shared').SessionStatusValue} data.status
+   * @param {string | null} [data.courseCode] only for the professor's list (getSessionsForProfessor)
+   * @param {string | null} [data.courseName] only for the professor's list (getSessionsForProfessor)
    */
-  constructor({ id, courseId, professorId, date, startTime, endTime, room, status }) {
+  constructor({
+    id,
+    courseId,
+    professorId,
+    date,
+    startTime,
+    endTime,
+    room,
+    status,
+    courseCode = null,
+    courseName = null,
+  }) {
     this.id = id;
     this.courseId = courseId;
     this.professorId = professorId;
@@ -26,15 +39,22 @@ export class ClassSession {
     this.endTime = endTime;
     this.room = room;
     this.status = status;
+    this.courseCode = courseCode;
+    this.courseName = courseName;
     Object.freeze(this);
   }
 
   /**
    * Builds a ClassSession from a plain database record (SessionRecord).
    * The data layer may not import business classes, so the conversion happens here.
+   * If the record includes its course ({ code, name }), the course code and name are kept.
    */
-  static fromRecord(row) {
-    return new ClassSession(row);
+  static fromRecord({ course, ...row }) {
+    return new ClassSession({
+      ...row,
+      courseCode: course?.code ?? null,
+      courseName: course?.name ?? null,
+    });
   }
 
   /** @returns {boolean} true while students may scan */

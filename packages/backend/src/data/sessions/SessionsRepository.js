@@ -19,11 +19,15 @@ export class SessionsRepository {
     return this.#db.classSession.findUnique({ where: { id } });
   }
 
-  /** The professor's sessions on one day, ordered by startTime. */
+  /**
+   * The professor's sessions on one day, ordered by startTime, each with its course's
+   * code and name (Course is shared data, not another module), so the page can show them.
+   */
   findByProfessorAndDate(professorId, date) {
     return this.#db.classSession.findMany({
       where: { professorId, date },
       orderBy: { startTime: 'asc' },
+      include: { course: { select: { code: true, name: true } } },
     });
   }
 
@@ -45,9 +49,13 @@ export class SessionsRepository {
     return count === 1;
   }
 
-  /** @returns the saved TokenRecord (lifetime uses the column default, 30 s) */
-  saveToken(sessionId, value, createdAt) {
-    return this.#db.qrToken.create({ data: { sessionId, value, createdAt } });
+  /**
+   * Saves the token with the lifetime QrTokenFactory gave it (not the column default),
+   * so changing QrTokenFactory.LIFETIME_SECONDS is enough to change the lifetime.
+   * @returns the saved TokenRecord
+   */
+  saveToken(sessionId, value, createdAt, lifetime) {
+    return this.#db.qrToken.create({ data: { sessionId, value, createdAt, lifetime } });
   }
 
   /** @returns the newest TokenRecord of the session, or null */

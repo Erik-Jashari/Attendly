@@ -142,6 +142,7 @@ export default function ProfessorSessionPage() {
         <table style={{ margin: '0 auto', borderCollapse: 'collapse' }}>
           <thead>
             <tr>
+              <th>Lënda</th>
               <th>Ora</th>
               <th>Salla</th>
               <th>Statusi</th>
@@ -151,6 +152,9 @@ export default function ProfessorSessionPage() {
           <tbody>
             {sessions.map((session) => (
               <tr key={session.id}>
+                <td style={{ padding: '4px 12px', textAlign: 'left' }}>
+                  <strong>{session.courseCode}</strong> {session.courseName}
+                </td>
                 <td style={{ padding: '4px 12px' }}>
                   {formatTime(session.startTime)} – {formatTime(session.endTime)}
                 </td>
