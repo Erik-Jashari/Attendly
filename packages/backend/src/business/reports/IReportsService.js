@@ -45,4 +45,13 @@ export class IReportsService {
   getStudentOverview(studentId) {
     throw new Error('Not implemented');
   }
+
+  /**
+   * Registers an export format; from now on exportReport() uses it for e.format().
+   * @param {import('./ReportExporter.js').ReportExporter} exporter
+   * @throws InvalidInputError (null, or no format()/export())
+   */
+  registerExporter(exporter) {
+    throw new Error('Not implemented');
+  }
 }

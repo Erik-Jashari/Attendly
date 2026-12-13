@@ -7,6 +7,7 @@ import {
 import { AttendanceCalculator } from './AttendanceCalculator.js';
 import { AttendanceReport } from './AttendanceReport.js';
 import { CourseAttendance } from './CourseAttendance.js';
+import { ExportFile } from './ExportFile.js';
 import { IReportsService } from './IReportsService.js';
 import { LimitStatus } from './LimitStatus.js';
 import { StudentSummary } from './StudentSummary.js';
@@ -25,6 +26,11 @@ export class ReportsService extends IReportsService {
   #sessions;
   #calculator;
   #now;
+  /**
+   * Strategy: the registered export formats, format() → exporter. Filled by app.js.
+   * @type {Map<string, import('./ReportExporter.js').ReportExporter>}
+   */
+  #exporters = new Map();
 
   /**
    * Dependencies come from app.js (constructor injection), so tests can pass fakes.
@@ -86,6 +92,28 @@ export class ReportsService extends IReportsService {
       studentsOverLimit: summaries.filter((s) => s.limitStatus === LimitStatus.OVER_LIMIT).length,
       students: summaries,
     });
+  }
+
+  async exportReport(courseId, professorId, from, to, format) {
+    const exporter = this.#exporters.get(String(format ?? '').toLowerCase());
+    if (!exporter) {
+      const known = [...this.#exporters.keys()].join(', ') || 'asnjë';
+      throw new InvalidInputError(`Formati "${format}" nuk mbështetet (të lejuara: ${known}).`);
+    }
+    const report = await this.generateReport(courseId, professorId, from, to);
+    const file = exporter.export(report);
+    return new ExportFile({
+      fileName: `raporti_${report.courseCode}_${isoDay(from)}_${isoDay(to)}.${exporter.format()}`,
+      mimeType: file.mimeType,
+      content: file.content,
+    });
+  }
+
+  registerExporter(exporter) {
+    if (typeof exporter?.format !== 'function' || typeof exporter.export !== 'function') {
+      throw new InvalidInputError('Eksportuesi duhet të ketë format() dhe export().');
+    }
+    this.#exporters.set(exporter.format().toLowerCase(), exporter);
   }
 
   async getStudentOverview(studentId) {
@@ -152,4 +180,9 @@ export class ReportsService extends IReportsService {
 
 function isValidDate(d) {
   return d instanceof Date && !Number.isNaN(d.getTime());
+}
+
+/** @param {Date} d @returns {string} YYYY-MM-DD */
+function isoDay(d) {
+  return d.toISOString().slice(0, 10);
 }

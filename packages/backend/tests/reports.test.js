@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
 import { AttendanceCalculator } from '../src/business/reports/AttendanceCalculator.js';
 import { AttendanceReport } from '../src/business/reports/AttendanceReport.js';
+import { CsvReportExporter } from '../src/business/reports/CsvReportExporter.js';
 import { LimitStatus } from '../src/business/reports/LimitStatus.js';
 import { ReportsService } from '../src/business/reports/ReportsService.js';
 import { StudentSummary } from '../src/business/reports/StudentSummary.js';
@@ -216,4 +218,47 @@ test('getStudentOverview: one CourseAttendance per course, sorted by name, only 
 test('getStudentOverview: a student without records gets an empty list', async () => {
   const { service } = setupReports();
   assert.deepEqual(await service.getStudentOverview('s3'), []);
+});
+
+// ---------- CsvReportExporter and exportReport (Strategy) ----------
+
+test('CsvReportExporter: BOM, header, one row per student, quoting', async () => {
+  const { service } = setupReports();
+  const report = await service.generateReport('k1', 'p1', day(3), day(10));
+  const file = new CsvReportExporter().export(report);
+  const text = file.content.toString('utf8');
+
+  assert.equal(file.mimeType, 'text/csv; charset=utf-8');
+  assert.ok(text.startsWith('﻿Nr. i studentit,Emri,'));
+  const lines = text.trimEnd().split('\r\n');
+  assert.equal(lines.length, 1 + report.students.length);
+  assert.equal(lines[1], '001,Arta Berisha,0,0,2,0,0,3,OVER_LIMIT');
+  assert.equal(new CsvReportExporter().escape('Gashi, "Bl"'), '"Gashi, ""Bl"""');
+});
+
+test('exportReport picks the exporter by format and names the file', async () => {
+  const { service } = setupReports();
+  service.registerExporter(new CsvReportExporter());
+  const file = await service.exportReport('k1', 'p1', day(3), day(10), 'CSV');
+  assert.equal(file.fileName, 'raporti_SE101_2026-12-03_2026-12-10.csv');
+  assert.ok(file.content.length > 0);
+});
+
+test('exportReport: unregistered format → INVALID_INPUT; a new format needs no change in ReportsService', async () => {
+  const { service } = setupReports();
+  await assert.rejects(service.exportReport('k1', 'p1', day(3), day(10), 'csv'), {
+    code: DomainErrorCode.INVALID_INPUT,
+  });
+  service.registerExporter({
+    format: () => 'txt',
+    export: (r) => ({ mimeType: 'text/plain', content: Buffer.from(String(r.studentsOverLimit)) }),
+  });
+  const file = await service.exportReport('k1', 'p1', day(3), day(10), 'txt');
+  assert.equal(file.content.toString(), '1');
+});
+
+test('registerExporter rejects null or an object without format()/export()', () => {
+  const { service } = setupReports();
+  assert.throws(() => service.registerExporter(null), { code: DomainErrorCode.INVALID_INPUT });
+  assert.throws(() => service.registerExporter({ format: () => 'x' }), { code: DomainErrorCode.INVALID_INPUT });
 });
