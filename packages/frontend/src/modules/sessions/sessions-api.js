@@ -1,15 +1,10 @@
 // Calls to the sessions API (/api/sessions). Errors are thrown with the server's message (Albanian).
-
-// Temporary dev login until the shared authentication exists (see backend common/auth).
-function devHeaders() {
-  const id = import.meta.env.DEV ? import.meta.env.VITE_DEV_PROFESSOR_ID : undefined;
-  return id ? { 'x-dev-user-id': id, 'x-dev-role': 'PROFESSOR' } : {};
-}
+import { apiFetch } from '../../common/auth.js';
 
 async function request(method, path) {
   let response;
   try {
-    response = await fetch(`/api/sessions${path}`, { method, headers: devHeaders() });
+    response = await apiFetch(`/api/sessions${path}`, { method });
   } catch {
     throw new Error('Nuk ka lidhje me serverin.');
   }
