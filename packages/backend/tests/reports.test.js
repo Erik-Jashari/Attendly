@@ -131,6 +131,9 @@ function setupReports() {
       return null;
     },
     async teachesCourse(professorId) { return professorId === 'p1'; },
+    async findCoursesTaughtBy(professorId) {
+      return professorId === 'p1' ? [{ id: 'k1', code: 'SE101', name: 'Software' }] : [];
+    },
     async findActiveStudents() {
       return [
         { id: 's1', studentNumber: '001', firstName: 'Arta', lastName: 'Berisha' },
@@ -363,5 +366,23 @@ test('GET /me: the student id comes from the login, a professor gets 403', async
     assert.equal(res.status, 200);
     assert.deepEqual((await res.json()).map((c) => c.courseName), ['Databaza', 'Software']);
     assert.equal((await get('/me', professor)).status, 403);
+  });
+});
+
+test('ReportsRepository.findCoursesTaughtBy asks for the "teaches" link, ordered by code', async () => {
+  let query;
+  const db = { course: { findMany: async (q) => { query = q; return []; } } };
+  await new ReportsRepository(db).findCoursesTaughtBy('p1');
+  assert.deepEqual(query.where, { professors: { some: { id: 'p1' } } });
+  assert.deepEqual(query.orderBy, { code: 'asc' });
+});
+
+test('GET /courses: the professor gets only the courses they teach; a student 403', async () => {
+  await withReportsServer(async (get) => {
+    const res = await get('/courses', professor);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), [{ id: 'k1', code: 'SE101', name: 'Software' }]);
+    assert.deepEqual(await (await get('/courses', { id: 'p2', role: 'PROFESSOR' })).json(), []);
+    assert.equal((await get('/courses', student)).status, 403);
   });
 });

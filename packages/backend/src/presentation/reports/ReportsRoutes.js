@@ -13,6 +13,7 @@ export class ReportsRoutes {
     const professor = AuthGuard.requireRole(UserRole.PROFESSOR);
     const student = AuthGuard.requireRole(UserRole.STUDENT);
 
+    router.get('/courses', professor, controller.getMyCourses);
     router.get('/courses/:id', professor, controller.getCourseReport);
     router.get('/courses/:id/export', professor, controller.exportCourseReport);
     router.get('/me', student, controller.getMyOverview);

@@ -16,6 +16,11 @@ export class ReportsController {
     this.#service = service;
   }
 
+  /** GET /api/reports/courses → 200 the logged-in professor's courses { id, code, name }[] */
+  getMyCourses = async (req, res) => {
+    res.json(await this.#service.getProfessorCourses(AuthGuard.currentUser(req).id));
+  };
+
   /** GET /api/reports/courses/:id?from=YYYY-MM-DD&to=YYYY-MM-DD → 200 AttendanceReport */
   getCourseReport = async (req, res) => {
     const { from, to } = this.parsePeriod(req.query);

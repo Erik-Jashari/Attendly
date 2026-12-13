@@ -50,6 +50,11 @@ export class ReportsService extends IReportsService {
     this.#now = now;
   }
 
+  async getProfessorCourses(professorId) {
+    if (!professorId) throw new InvalidInputError('Mungon profesori.');
+    return this.#repository.findCoursesTaughtBy(professorId);
+  }
+
   async generateReport(courseId, professorId, from, to) {
     if (!courseId || !professorId) throw new InvalidInputError('Mungon lënda ose profesori.');
     if (!isValidDate(from) || !isValidDate(to)) throw new InvalidInputError('Periudha nuk është e vlefshme.');

@@ -39,6 +39,20 @@ export class ReportsRepository {
   }
 
   /**
+   * The courses the professor teaches ("teaches" link), ordered by code, for the course choice
+   * on ReportsPage (Tabela 9-9b).
+   * @param {string} professorId
+   * @returns {Promise<{ id: string, code: string, name: string }[]>}
+   */
+  findCoursesTaughtBy(professorId) {
+    return this.#db.course.findMany({
+      where: { professors: { some: { id: professorId } } },
+      select: { id: true, code: true, name: true },
+      orderBy: { code: 'asc' },
+    });
+  }
+
+  /**
    * The students with an ACTIVE enrollment in the course, read with one query (NFR-4),
    * ordered by last name and first name.
    * @param {string} courseId

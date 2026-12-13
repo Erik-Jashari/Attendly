@@ -11,6 +11,16 @@
  */
 export class IReportsService {
   /**
+   * The courses the logged-in professor teaches, ordered by code, for choosing a report (C0).
+   * @param {string} professorId the logged-in professor
+   * @returns {Promise<{ id: string, code: string, name: string }[]>} may be empty
+   * @throws InvalidInputError
+   */
+  getProfessorCourses(professorId) {
+    throw new Error('Not implemented');
+  }
+
+  /**
    * The attendance report of one course for one period (FR-10). Changes nothing.
    * @param {string} courseId
    * @param {string} professorId the logged-in professor
