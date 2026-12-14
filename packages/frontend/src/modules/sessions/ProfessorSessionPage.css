@@ -1,0 +1,210 @@
+/*
+ * Layout of ProfessorSessionPage only (classes start with "ps-").
+ * Colours, buttons, cards, badges and alerts come from the shared styles in src/index.css
+ * (.card, .btn-*, .badge-*, .alert-*, --ubt-* and --ok/--danger variables).
+ */
+
+/* ---------- header ---------- */
+.ps-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 20px;
+}
+.ps-header h2 {
+  margin: 0;
+}
+.ps-empty {
+  padding: 40px 0;
+  text-align: center;
+}
+
+/* ---------- open session: QR on the left, live list on the right ---------- */
+.ps-live {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+  margin-bottom: 28px;
+}
+
+.ps-qr {
+  border-top: 4px solid var(--ok);
+  text-align: center;
+}
+.ps-qr-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+  margin-bottom: 16px;
+}
+.ps-qr-course {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+.ps-qr-code {
+  display: inline-block;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  line-height: 0;
+}
+.ps-qr-code svg {
+  width: min(380px, 70vw);
+  height: auto;
+}
+.ps-progress {
+  width: min(380px, 70vw);
+  height: 8px;
+  margin: 16px auto 6px;
+  border-radius: 999px;
+  background: var(--ubt-blue-soft);
+  overflow: hidden;
+}
+.ps-progress-bar {
+  height: 100%;
+  background: var(--ok);
+  transition: width 1s linear;
+}
+.ps-countdown {
+  font-size: 15px;
+  color: var(--ubt-navy);
+  font-weight: 500;
+}
+.ps-manual {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+
+/* Full screen on the projector: only the QR panel, as large as possible. */
+.ps-qr:fullscreen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ps-qr:fullscreen .ps-qr-head {
+  width: min(90vh, 90vw);
+}
+.ps-qr:fullscreen .ps-qr-course {
+  font-size: 32px;
+}
+.ps-qr:fullscreen .ps-qr-code svg {
+  width: min(68vh, 80vw);
+}
+.ps-qr:fullscreen .ps-progress {
+  width: min(68vh, 80vw);
+}
+.ps-qr:fullscreen .ps-countdown {
+  font-size: 20px;
+}
+
+/* Wraps LiveAttendanceList (attendance module) without changing it. */
+.ps-attendees h3 {
+  margin-bottom: 8px;
+}
+.ps-attendees ul {
+  margin: 0;
+  max-height: 460px;
+  overflow-y: auto;
+}
+.ps-attendees li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+}
+.ps-attendees li:last-child {
+  border-bottom: 0;
+}
+
+/* ---------- list of today's sessions ---------- */
+.ps-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+.ps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.ps-card {
+  display: grid;
+  grid-template-columns: 110px 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  border-left: 4px solid var(--ubt-blue);
+}
+.ps-card-open {
+  border-left-color: var(--ok);
+}
+.ps-card-closed {
+  border-left-color: var(--border);
+}
+.ps-card-closed .ps-time,
+.ps-card-closed .ps-course {
+  color: var(--muted);
+}
+.ps-time {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-h);
+  line-height: 1.2;
+}
+.ps-time small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.ps-course {
+  font-size: 17px;
+  color: var(--text-h);
+}
+.ps-course strong {
+  margin-right: 6px;
+}
+.ps-room {
+  font-size: 14px;
+}
+.ps-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ps-actions button {
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .ps-live {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .ps-card {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .ps-actions {
+    justify-content: space-between;
+  }
+  .ps-qr-head {
+    flex-direction: column;
+  }
+}
