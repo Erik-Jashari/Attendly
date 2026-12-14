@@ -1,111 +1,413 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+/*
+ * Attendly: shared look for every page (group work, not a module).
+ * Colours come from the UBT website (ubt-uni.net theme CSS):
+ *   #112D4E  main navy (headings, menu)     #003169  links
+ *   #244082  blue (bars, cards)             #F9F7F7  light background
+ * Modules can use the shared classes below (.card, .btn, .badge, .alert, .muted, .table-wrap)
+ * or keep their own prefixed classes; plain elements (button, input, select, table, h1–h3)
+ * are already styled here, so every page gets the same look without changes.
+ */
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+:root {
+  /* UBT palette */
+  --ubt-navy: #112d4e;
+  --ubt-navy-dark: #0b1f36;
+  --ubt-link: #003169;
+  --ubt-blue: #244082;
+  --ubt-blue-soft: #e8edf7;
+  --ubt-bg: #f9f7f7;
+
+  /* Status colours (kept readable on white, WCAG AA) */
+  --ok: #2e7d32;
+  --ok-bg: #e8f5e9;
+  --warn: #b26a00;
+  --warn-bg: #fff4e0;
+  --danger: #c62828;
+  --danger-bg: #fdecea;
+
+  /* Neutrals; the names --text, --text-h, --bg, --border, --shadow are used by module CSS too */
+  --text: #3e3e3e;
+  --text-h: var(--ubt-navy);
+  --muted: #6b7280;
+  --bg: var(--ubt-bg);
+  --surface: #fff;
+  --border: #dfdfdf;
+  --radius: 8px;
+  --shadow: 0 1px 2px rgba(17, 45, 78, 0.06), 0 4px 12px rgba(17, 45, 78, 0.06);
+
+  --sans: 'Roboto', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --mono: ui-monospace, Consolas, monospace;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
+  font: 16px/1.5 var(--sans);
+  color-scheme: light;
   color: var(--text);
   background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+* {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  min-height: 100svh;
 }
+
+#root {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Typography ---------- */
 
 h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
+h2,
+h3 {
   color: var(--text-h);
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0 0 12px;
 }
-
 h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
+  font-size: 28px;
 }
 h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
+  font-size: 22px;
+}
+h3 {
+  font-size: 17px;
 }
 p {
-  margin: 0;
+  margin: 0 0 8px;
 }
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+a {
+  color: var(--ubt-link);
 }
-
 code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  background: var(--ubt-blue-soft);
+  color: var(--ubt-navy);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* ---------- Form controls ---------- */
+
+/* :where() keeps these element rules at zero specificity, so any module class overrides them. */
+:where(button, .btn) {
+  font: inherit;
+  font-weight: 500;
   font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+  line-height: 1.2;
+  padding: 9px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--ubt-navy);
+  background: var(--ubt-navy);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+:where(button:hover:not(:disabled), .btn:hover) {
+  background: var(--ubt-blue);
+  border-color: var(--ubt-blue);
+}
+:where(button:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+:where(button, input, select, textarea, a):focus-visible {
+  outline: 3px solid rgba(36, 64, 130, 0.35);
+  outline-offset: 1px;
+}
+
+.btn-secondary {
+  background: var(--surface);
+  color: var(--ubt-navy);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--ubt-blue-soft);
+  color: var(--ubt-navy);
+  border-color: var(--ubt-navy);
+}
+.btn-ok {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+.btn-ok:hover:not(:disabled) {
+  background: #256528;
+  border-color: #256528;
+}
+.btn-danger {
+  background: var(--surface);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+:where(input, select, textarea) {
+  font: inherit;
+  font-size: 15px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  max-width: 100%;
+}
+:where(input, select, textarea):focus {
+  border-color: var(--ubt-blue);
+}
+:where(label) {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* ---------- Tables ---------- */
+
+:where(table) {
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  font-size: 15px;
+}
+:where(th) {
+  background: var(--ubt-blue-soft);
+  color: var(--ubt-navy);
+  font-weight: 600;
+  text-align: left;
+}
+:where(th, td) {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+:where(tbody tr:nth-child(even)) {
+  background: #fbfbfc;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+
+/* ---------- Shared building blocks ---------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px;
+}
+
+.badge {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eef0f3;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.badge-ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.badge-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.badge-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.badge-info {
+  background: var(--ubt-blue-soft);
+  color: var(--ubt-blue);
+}
+
+.alert {
+  padding: 10px 14px;
+  border-radius: 6px;
+  border-left: 4px solid var(--ubt-blue);
+  background: var(--ubt-blue-soft);
+  color: var(--ubt-navy);
+  margin: 0 0 16px;
+}
+.alert-ok {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.alert-warn {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.alert-error {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* ---------- App shell (App.jsx) ---------- */
+
+.app-header {
+  background: var(--ubt-navy);
+  color: #fff;
+}
+.app-header-inner,
+.app-tabs-inner,
+.app-main {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-inline: 24px;
+}
+.app-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+}
+.app-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: #fff;
+}
+.app-brand-name {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+.app-brand-org {
+  font-size: 13px;
+  opacity: 0.75;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.35);
+}
+.app-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.app-user-role {
+  opacity: 0.75;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+.app-user button {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.5);
+  color: #fff;
+  padding: 6px 14px;
+  font-size: 14px;
+}
+.app-user button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: #fff;
+}
+
+.app-tabs {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.app-tabs-inner {
+  display: flex;
+  gap: 4px;
+}
+.app-tabs button {
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+  padding: 14px 16px 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 14px;
+  letter-spacing: 0.4px;
+}
+.app-tabs button:hover:not(:disabled) {
+  background: var(--ubt-bg);
+  border-color: transparent;
+  color: var(--ubt-navy);
+}
+.app-tabs button[aria-current='page'] {
+  color: var(--ubt-navy);
+  border-bottom-color: var(--ubt-navy);
+}
+
+.app-main {
+  flex: 1;
+  padding-block: 28px 48px;
+}
+
+.app-footer {
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* ---------- Login (common/LoginPage.jsx) ---------- */
+
+.login {
+  max-width: 400px;
+  margin: 48px auto;
+}
+.login h2 {
+  margin-bottom: 4px;
+}
+.login form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 20px;
+}
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.login-field input {
+  width: 100%;
+}
+.login button[type='submit'] {
+  width: 100%;
+  padding-block: 11px;
+}
+
+@media (max-width: 640px) {
+  .app-header-inner,
+  .app-tabs-inner,
+  .app-main {
+    padding-inline: 16px;
+  }
+  .app-brand-org,
+  .app-user-role {
+    display: none;
+  }
+  .app-tabs button {
+    flex: 1;
+    padding-inline: 8px;
+  }
 }

@@ -17,16 +17,31 @@ export default function LoginPage({ onLogin }) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <section className="card login">
       <h2>Kyçu</h2>
-      <p>
-        <input type="email" placeholder="Email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      </p>
-      <p>
-        <input type="password" placeholder="Fjalëkalimi" required value={password} onChange={(e) => setPassword(e.target.value)} />
-      </p>
-      <button type="submit">Kyçu</button>
-      {error && <p role="alert" style={{ color: 'crimson' }}>{error}</p>}
-    </form>
+      <p className="muted">Hyni me llogarinë tuaj të UBT-së.</p>
+      <form onSubmit={handleSubmit}>
+        <label className="login-field">
+          Email
+          <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label className="login-field">
+          Fjalëkalimi
+          <input
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+        {error && (
+          <p role="alert" className="alert alert-error">
+            {error}
+          </p>
+        )}
+        <button type="submit">Kyçu</button>
+      </form>
+    </section>
   );
 }
