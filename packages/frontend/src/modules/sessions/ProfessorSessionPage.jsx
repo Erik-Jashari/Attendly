@@ -1,6 +1,7 @@
 import { SessionStatus } from '@attendly/shared';
 import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useEffect, useState } from 'react';
+import LiveAttendanceList from '../attendance/LiveAttendanceList.jsx';
 import { closeSession, getCurrentQr, getMySessions, openSession } from './sessions-api.js';
 
 /** How often the page asks for the current code. The server decides when it rotates (every 30 s). */
@@ -193,6 +194,7 @@ export default function ProfessorSessionPage() {
       )}
 
       {openOne && <CurrentQr key={openOne.id} sessionId={openOne.id} onClosed={reload} />}
+      {openOne && <LiveAttendanceList key={`live-${openOne.id}`} sessionId={openOne.id} />}
     </section>
   );
 }

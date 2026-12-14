@@ -11,6 +11,7 @@
   "scripts": {
     "dev:backend": "npm run dev -w @attendly/backend",
     "dev:frontend": "npm run dev -w @attendly/frontend",
+    "dev:phone": "npm run dev:phone -w @attendly/frontend",
     "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "db:migrate": "npm run db:migrate -w @attendly/backend",

@@ -10,7 +10,7 @@ A QR-based attendance system for UBT. Professors open a class session that shows
 | Anëtari / Member | Moduli / Module | Paketat / Packages | Klasat / Classes |
 |---|---|---|---|
 | Eriki | Sessions | `presentation/sessions`, `business/sessions`, `data/sessions`, `frontend/src/modules/sessions` | `SessionsRoutes`, `SessionsController`, `ISessionsService`, `SessionsService`, `QrTokenFactory`, `SessionScheduler`, `SessionClosedListener`, `SessionStatus`, `ClassSession`, `QrToken`, `InvalidTokenError`, `SessionsRepository`, `ProfessorSessionPage` |
-| Albioni | Attendance | `presentation/attendance`, `business/attendance`, `data/attendance`, `frontend/src/modules/attendance` | `AttendanceRoutes`, `AttendanceController`, `IAttendanceService`, `AttendanceService`, `ScanValidator`, `ScanRule` (`ActiveStudentRule`, `EnrollmentRule`, `DuplicateScanRule`), `ScanContext`, `AttendanceStatus`, `AttendanceRepository`, `ScanPage` |
+| Albioni | Attendance | `presentation/attendance`, `business/attendance`, `data/attendance`, `frontend/src/modules/attendance` | `AttendanceRoutes`, `AttendanceController`, `IAttendanceService`, `AttendanceService`, `ScanValidator`, `ScanRule` (`ActiveStudentRule`, `EnrollmentRule`, `DuplicateScanRule`), `ScanContext`, `AttendanceStatus`, `AttendanceRepository`, `ScanPage`, `LiveAttendanceList` |
 | Amiri | Reports | `presentation/reports`, `business/reports`, `data/reports`, `frontend/src/modules/reports` | `ReportsRoutes`, `ReportsController`, `IReportsService`, `ReportsService`, `AttendanceCalculator`, `ReportExporter` (`CsvReportExporter`, `PdfReportExporter`), `AttendanceReport`, `StudentSummary`, `CourseAttendance`, `ExportFile`, `LimitStatus`, `ReportsRepository`, `ReportsPage`, `MyAttendancePage` |
 | Ermiri | Justifications | `presentation/justifications`, `business/justifications`, `data/justifications`, `frontend/src/modules/justifications` | `JustificationsController`, `JustificationsService`, `NotificationObserver`, `JustificationsRepository` |
 | Të gjithë / All | Shared work | `common/` (auth, config, database, errors, http), `prisma/schema.prisma`, `packages/shared` | `Database`, `HttpError`, `DomainError`, auth (User, Student, Professor, Course, Enrollment) |
@@ -29,6 +29,7 @@ npm run db:migrate                # apply Prisma migrations
 npm run db:seed                   # test accounts and one session for today
 npm run dev:backend               # http://localhost:3000/api/health
 npm run dev:frontend
+npm run dev:phone                 # instead of dev:frontend, to test the camera on a phone (same Wi-Fi, use the https Network URL)
 npm run lint                      # also checks the layered architecture rules
 ```
 

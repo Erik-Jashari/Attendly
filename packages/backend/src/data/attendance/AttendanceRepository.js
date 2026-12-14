@@ -28,8 +28,13 @@ export class AttendanceRepository {
     });
   }
 
+  /** With each student's name (for the professor's live list), in scan order. */
   findBySession(sessionId) {
-    return this.#db.attendanceRecord.findMany({ where: { sessionId } });
+    return this.#db.attendanceRecord.findMany({
+      where: { sessionId },
+      include: { student: { select: { firstName: true, lastName: true } } },
+      orderBy: { scannedAt: 'asc' },
+    });
   }
 
   findByCourseAndPeriod(courseId, from, to) {
