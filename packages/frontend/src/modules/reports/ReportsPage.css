@@ -1,0 +1,206 @@
+/*
+ * Layout of ReportsPage only (classes start with "rp-").
+ * Colours, buttons, cards, badges, alerts and tables come from the shared UBT styles in src/index.css.
+ */
+
+/* ---------- header ---------- */
+.rp-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 20px;
+}
+.rp-header h2 {
+  margin: 0;
+}
+
+/* ---------- filter card: course, period, presets, actions ---------- */
+.rp-filters {
+  margin-bottom: 24px;
+}
+.rp-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.rp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rp-field select,
+.rp-field input {
+  width: 100%;
+}
+.rp-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.rp-presets button {
+  padding: 5px 12px;
+  font-size: 13px;
+  border-radius: 999px;
+}
+.rp-presets button[aria-pressed='true'] {
+  background: var(--ubt-navy);
+  color: #fff;
+}
+.rp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* ---------- report title ---------- */
+.rp-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 14px;
+}
+.rp-title h3 {
+  margin: 0;
+  font-size: 20px;
+}
+.rp-title h3 strong {
+  margin-right: 6px;
+}
+
+/* ---------- summary cards ---------- */
+.rp-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.rp-stat {
+  padding: 16px 18px;
+  border-top: 4px solid var(--ubt-blue);
+}
+.rp-stat-ok {
+  border-top-color: var(--ok);
+}
+.rp-stat-warn {
+  border-top-color: var(--warn);
+}
+.rp-stat-danger {
+  border-top-color: var(--danger);
+}
+.rp-stat-label {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+}
+.rp-stat-value {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--text-h);
+  line-height: 1.2;
+  margin-top: 6px;
+}
+.rp-stat-warn .rp-stat-value {
+  color: var(--warn);
+}
+.rp-stat-danger .rp-stat-value {
+  color: var(--danger);
+}
+.rp-bar {
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 999px;
+  background: var(--ubt-blue-soft);
+  overflow: hidden;
+}
+.rp-bar-fill {
+  height: 100%;
+  background: var(--ok);
+}
+
+/* ---------- table toolbar: status filter and search ---------- */
+.rp-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.rp-segments {
+  display: inline-flex;
+  border: 1px solid var(--ubt-navy);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.rp-segments button {
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ubt-navy);
+  padding: 7px 14px;
+  font-size: 14px;
+}
+.rp-segments button + button {
+  border-left: 1px solid var(--ubt-navy);
+}
+.rp-segments button:hover:not(:disabled) {
+  background: var(--ubt-blue-soft);
+}
+.rp-segments button[aria-pressed='true'] {
+  background: var(--ubt-navy);
+  color: #fff;
+}
+.rp-search {
+  width: 260px;
+}
+
+/* ---------- table ---------- */
+.rp-table {
+  width: 100%;
+}
+.rp-table .rp-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.rp-table th.rp-num {
+  text-align: right;
+}
+.rp-row-warn td:first-child {
+  box-shadow: inset 4px 0 0 var(--warn);
+}
+.rp-row-danger td:first-child {
+  box-shadow: inset 4px 0 0 var(--danger);
+}
+.rp-empty {
+  padding: 32px 0;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .rp-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .rp-fields {
+    grid-template-columns: 1fr;
+  }
+  .rp-actions button {
+    flex: 1;
+  }
+  .rp-search {
+    width: 100%;
+  }
+}

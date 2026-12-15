@@ -14,6 +14,21 @@ export const LIMIT_TEXT = {
   [LimitStatus.OVER_LIMIT]: 'Mbi limitin',
 };
 
+/** Shared badge classes (src/index.css) for each limit status. */
+export const LIMIT_BADGE = {
+  [LimitStatus.OK]: 'badge badge-ok',
+  [LimitStatus.WARNING]: 'badge badge-warn',
+  [LimitStatus.OVER_LIMIT]: 'badge badge-danger',
+};
+
+/** Shared badge classes for each attendance status. */
+export const STATUS_BADGE = {
+  [AttendanceStatus.PRESENT]: 'badge badge-ok',
+  [AttendanceStatus.LATE]: 'badge badge-warn',
+  [AttendanceStatus.ABSENT]: 'badge badge-danger',
+  [AttendanceStatus.EXCUSED]: 'badge badge-info',
+};
+
 export const LIMIT_COLOR = {
   [LimitStatus.OK]: undefined,
   [LimitStatus.WARNING]: '#b26a00',
