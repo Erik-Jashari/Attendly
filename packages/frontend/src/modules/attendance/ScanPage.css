@@ -1,0 +1,33 @@
+/* ScanPage layout (prefix "sp-"). Colours, cards, buttons and alerts come from src/index.css. */
+
+.sp-page {
+  text-align: center;
+}
+.sp-card {
+  max-width: 480px;
+  margin: 0 auto;
+}
+.sp-camera {
+  width: 100%;
+}
+.sp-video {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  border-radius: var(--radius);
+  background: #000;
+}
+.sp-or {
+  margin: 16px 0 6px;
+}
+.sp-manual {
+  display: flex;
+  gap: 8px;
+}
+.sp-manual input {
+  flex: 1;
+  min-width: 0;
+}
+.sp-card .alert {
+  margin: 16px 0 0;
+}

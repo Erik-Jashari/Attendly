@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { sendScan } from './attendance-api.js';
 import { createQrReader } from './qr-reader.js';
+import './ScanPage.css';
 
 const STATUS_TEXT = { PRESENT: 'Prezenca u shënua.', LATE: 'U shënuat me vonesë.' };
+const MESSAGE_CLASS = { true: 'alert-ok', false: 'alert-error' };
 
 export default function ScanPage() {
   const videoRef = useRef(null);
@@ -64,27 +66,34 @@ export default function ScanPage() {
   }
 
   return (
-    <section>
+    <section className="sp-page">
       <h2>Skano kodin QR</h2>
 
-      <button type="button" onClick={() => { setMessage(null); setScanning(!scanning); }}>
-        {scanning ? 'Ndalo' : 'Hap kamerën'}
-      </button>
-      {scanning && <video ref={videoRef} muted playsInline style={{ width: '100%', maxWidth: 420 }} />}
+      <div className="card sp-card">
+        <button
+          type="button"
+          className="sp-camera"
+          onClick={() => {
+            setMessage(null);
+            setScanning(!scanning);
+          }}
+        >
+          {scanning ? 'Ndalo kamerën' : 'Hap kamerën'}
+        </button>
+        {scanning && <video ref={videoRef} className="sp-video" muted playsInline />}
 
-      <form onSubmit={handleManualSubmit}>
-        <label>
-          Ose shkruani kodin:{' '}
-          <input value={manualToken} onChange={(e) => setManualToken(e.target.value)} />
-        </label>{' '}
-        <button type="submit">Dërgo</button>
-      </form>
+        <p className="muted sp-or">Ose shkruani kodin që shfaqet poshtë QR-së:</p>
+        <form className="sp-manual" onSubmit={handleManualSubmit}>
+          <input aria-label="Kodi" value={manualToken} onChange={(e) => setManualToken(e.target.value)} />
+          <button type="submit">Dërgo</button>
+        </form>
 
-      {message && (
-        <p role="status" style={{ color: message.ok === false ? 'crimson' : undefined }}>
-          {message.text}
-        </p>
-      )}
+        {message && (
+          <p role="status" className={`alert ${MESSAGE_CLASS[String(message.ok)] ?? ''}`}>
+            {message.text}
+          </p>
+        )}
+      </div>
     </section>
   );
 }
