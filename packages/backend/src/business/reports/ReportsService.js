@@ -114,6 +114,12 @@ export class ReportsService extends IReportsService {
     });
   }
 
+  /**
+   * Registers an export format; from now on exportReport() uses it for e.format().
+   * Not part of IReportsService: only the composition root (app.js) calls it.
+   * @param {import('./ReportExporter.js').ReportExporter} exporter
+   * @throws InvalidInputError (null, or no format()/export())
+   */
   registerExporter(exporter) {
     if (typeof exporter?.format !== 'function' || typeof exporter.export !== 'function') {
       throw new InvalidInputError('Eksportuesi duhet të ketë format() dhe export().');
