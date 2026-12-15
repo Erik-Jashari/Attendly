@@ -29,12 +29,6 @@ export const STATUS_BADGE = {
   [AttendanceStatus.EXCUSED]: 'badge badge-info',
 };
 
-export const LIMIT_COLOR = {
-  [LimitStatus.OK]: undefined,
-  [LimitStatus.WARNING]: '#b26a00',
-  [LimitStatus.OVER_LIMIT]: 'crimson',
-};
-
 /** @param {number | null} rate */
 export const formatRate = (rate) => (rate === null || rate === undefined ? '–' : `${rate}%`);
 
